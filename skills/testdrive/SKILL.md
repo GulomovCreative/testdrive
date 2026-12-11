@@ -59,6 +59,7 @@ The helper writes `steps.json` as described in `steps-guide.md`. The page writes
 {
   "finished": true,
   "updatedAt": "2026-12-11T14:52:03.120Z",
+  "note": "Overall fine, but the list is slow with many items",
   "steps": {
     "s1-1": { "status": "pass" },
     "s1-2": { "status": "issue", "comment": "Button flickers on hover", "media": ["media/s1-2-1765464723120-a1b2.png"] },
@@ -68,16 +69,16 @@ The helper writes `steps.json` as described in `steps-guide.md`. The page writes
 }
 ```
 
-Statuses: `pass` works, `issue` works with issues, `fail` broken, `skip` skipped. A step missing from `steps` or without `status` was not checked. Media paths are relative to the run folder.
+Statuses: `pass` works, `issue` works with issues, `fail` broken, `skip` skipped. A step missing from `steps` or without `status` was not checked. Media paths are relative to the run folder. `note` is the general notes field at the end of the page, about the run as a whole; missing or blank means there are none.
 
 ## Summary
 
 Read `steps.json` and `results.json` of the run. Open every image attached to `fail` and `issue` steps with the Read tool; for videos, give the path and do not open them. Then reply with:
 
-1. One line of totals: works, with issues, broken, skipped, not checked.
+1. One line of totals: works, with issues, broken, skipped, not checked. If there are general notes (`note`), quote them on the next lines as written.
 2. Each broken step, then each step with issues: its number (scenario.step, as on the page) and action, the user's comment, what the screenshots show, and the likely cause in the code (`file:line`) when you can find it.
 3. Skipped and unchecked steps in one short list, with the user's reasons.
-4. A proposed order of fixes, then ask which ones to fix. Do not change code until the user agrees.
+4. A proposed order of fixes, including problems the general notes describe; list ideas and further checks from the notes separately, not as fixes. Then ask which ones to fix. Do not change code until the user agrees.
 
 If `results.json` is missing, nothing has been marked yet: say so. If `finished` is not `true`, say the run was not finished and the summary covers what has been marked so far.
 

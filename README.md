@@ -2,7 +2,7 @@
 
 A Claude Code plugin for manual end-to-end checks of the feature you just built.
 
-Run `/testdrive` in the session where you built the feature. Claude reads the session and the diff, brings up the stand, prepares the test data and files the steps need, writes test steps grouped by scenario (edge cases included) and opens a local page in your browser. The page lists what was prepared (addresses, logins, downloadable files), so the steps are only about checking. Drafts and data commands run in a helper agent, so the session stays readable. You go through the steps, mark each one as **Works**, **Works with issues** or **Broken** (or skip it), add comments, screenshots and videos. Press **Finish**, and the results come back into the same session: Claude looks at the screenshots, sums up what failed and proposes fixes.
+Run `/testdrive` in the session where you built the feature. Claude reads the session and the diff, brings up the stand, prepares the test data and files the steps need, writes test steps grouped by scenario (edge cases included) and opens a local page in your browser. The page lists what was prepared (addresses, logins, downloadable files), so the steps are only about checking. Drafts and data commands run in a helper agent, so the session stays readable. You go through the steps, mark each one as **Works**, **Works with issues** or **Broken** (or skip it), add comments, screenshots and videos, and leave general notes at the end. Press **Finish**, and the results come back into the same session: Claude looks at the screenshots, sums up what failed and proposes fixes.
 
 ## Requirements
 
@@ -43,7 +43,7 @@ Runs are stored in the project under test:
   2026-12-11-1430-email-sign-in/
     steps.json            the steps and what was prepared for them
     files/                files the steps upload, offered for download on the page
-    results.json          your statuses and comments (saved as you go)
+    results.json          your statuses, comments and general notes (saved as you go)
     media/                screenshots and videos
 ```
 

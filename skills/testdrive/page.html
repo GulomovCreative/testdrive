@@ -123,6 +123,7 @@ h1 { margin: 0; color: var(--heading); font-size: 1.875rem; line-height: 2.25rem
 
 /* Scenarios */
 .scenario + .scenario { margin-top: 2rem; }
+.notes { margin-top: 2.5rem; }
 .scenario-head { display: flex; align-items: baseline; gap: .625rem; margin: 0 0 .625rem .25rem; }
 .scenario-num { color: var(--faint); font-weight: 600; font-variant-numeric: tabular-nums; }
 .scenario-title { margin: 0; flex: 1; color: var(--heading); font-size: 1rem; line-height: 1.5rem; font-weight: 600; letter-spacing: -.01em; }
@@ -348,7 +349,7 @@ const STRINGS = {
     pass: 'Работает', issue: 'С замечаниями', fail: 'Не работает', skip: 'Пропустить',
     tag: { pass: 'Работает', issue: 'Замечания', fail: 'Не работает', skip: 'Пропущен' },
     count: { pass: 'работает', issue: 'с замечаниями', fail: 'не работает', skip: 'пропущено', none: 'не проверено' },
-    expect: 'Ожидается', open: 'Открыть', download: 'Скачать', prepared: 'Подготовлено', comment: 'Что вы увидели? Ctrl+Enter, чтобы перейти к следующему шагу',
+    notes: 'Общие заметки', notesHint: 'Всё, что не про отдельный шаг: общее впечатление, идеи, что ещё проверить', expect: 'Ожидается', open: 'Открыть', download: 'Скачать', prepared: 'Подготовлено', comment: 'Что вы увидели? Ctrl+Enter, чтобы перейти к следующему шагу',
     attach: 'Прикрепить файл', attachHint: 'Или перетащите сюда, или вставьте из буфера', remove: 'Убрать файл',
     finish: 'Завершить', confirm: (n) => `Без статуса: ${n}. Нажмите ещё раз`, toDark: 'Тёмная тема', toLight: 'Светлая тема',
     offline: 'Сервер недоступен. Изменения сохраняются в браузере, файлы не загружаются. Запустите /testdrive resume в сессии.',
@@ -363,7 +364,7 @@ const STRINGS = {
     pass: 'Works', issue: 'With issues', fail: 'Broken', skip: 'Skip',
     tag: { pass: 'Works', issue: 'Issues', fail: 'Broken', skip: 'Skipped' },
     count: { pass: 'working', issue: 'with issues', fail: 'broken', skip: 'skipped', none: 'not checked' },
-    expect: 'Expected', open: 'Open', download: 'Download', prepared: 'Prepared', comment: 'What did you see? Ctrl+Enter moves to the next step',
+    notes: 'General notes', notesHint: 'Anything that is not about a single step: overall impression, ideas, what else to check', expect: 'Expected', open: 'Open', download: 'Download', prepared: 'Prepared', comment: 'What did you see? Ctrl+Enter moves to the next step',
     attach: 'Attach a file', attachHint: 'Or drop it here, or paste from the clipboard', remove: 'Remove file',
     finish: 'Finish', confirm: (n) => `${n} without status. Press again`, toDark: 'Dark theme', toLight: 'Light theme',
     offline: 'Server is unreachable. Changes are kept in the browser, files are not uploaded. Run /testdrive resume in the session.',
@@ -547,6 +548,10 @@ function render() {
       comment.value = results.steps[st.id]?.comment || '';
     });
   });
+  const notes = el('textarea', { placeholder: T.notesHint, 'aria-label': T.notes,
+    oninput: () => { results.note = notes.value; changed(); } });
+  notes.value = results.note || '';
+  $('main').append(el('section', { class: 'notes' }, el('h2', { class: 'prepared-title' }, T.notes), notes));
   $('top-strip').append(...order.map(() => el('span', { class: 'cell' })));
   order.forEach(paintStep);
   paintHeader();
@@ -737,7 +742,7 @@ document.addEventListener('keydown', (e) => {
   const inField = e.target.matches('textarea, input');
   if (inField) {
     if (e.key === 'Escape') e.target.blur();
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.target.blur(); move(1); }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.target.blur(); if (!e.target.closest('.notes')) move(1); }
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -751,7 +756,7 @@ document.addEventListener('keydown', (e) => {
 
 document.addEventListener('paste', (e) => {
   const files = [...(e.clipboardData?.files || [])];
-  if (!files.length || !activeId) return;
+  if (!files.length || !activeId || e.target.closest?.('.notes')) return; // general notes take text only; a file there would land on an unrelated step
   e.preventDefault();
   files.forEach((f) => upload(activeId, f));
 });

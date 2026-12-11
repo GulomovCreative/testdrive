@@ -1,7 +1,7 @@
 ---
 name: testdrive
 description: Manual end-to-end check of the feature built in this session. Prepares the stand and test data, writes test steps grouped by scenario (edge cases included), opens a local page where the user marks each step as working, working with issues or broken, comments and attaches screenshots and videos, then brings the results back into this session. Use when the user wants to test, try out or verify a feature by hand.
-argument-hint: "[focus] | resume [run] | collect [run]"
+argument-hint: "[focus] | recheck [run] | resume [run] | collect [run]"
 allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/server.js":*), Bash(node --version)
 ---
 
@@ -9,7 +9,7 @@ allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/server.js":*), Bash(node --version
 
 Arguments: `$ARGUMENTS`
 
-The first word picks the mode: `resume` → [Resume](#resume), `collect` → [Collect](#collect), anything else → [New run](#new-run), where the whole text (if any) narrows what to test.
+The first word picks the mode: `recheck` → [Recheck](#recheck), `resume` → [Resume](#resume), `collect` → [Collect](#collect), anything else → [New run](#new-run), where the whole text (if any) narrows what to test.
 
 Runs live in `.testdrive/` at the project root (the git root, or the session's working directory outside git). The server writes `.testdrive/.gitignore` when it starts (not with `--check`), so runs never reach git.
 
@@ -37,7 +37,11 @@ The person only checks. Everything a machine can do before the check — startin
 
    The helper prepares the data and files, writes `steps.json`, checks it and returns a short report. Without an Agent tool, follow `${CLAUDE_SKILL_DIR}/steps-guide.md` yourself.
 
-   When it returns, check the result yourself: `node "${CLAUDE_SKILL_DIR}/server.js" "<absolute run dir>" --check`. If that fails or the report starts with `testdrive: failed`, give the helper the error once more; if it still fails, show the error and stop.
+   When it returns, check the result yourself: `node "${CLAUDE_SKILL_DIR}/server.js" "<absolute run dir>" --check`. If that fails or the report starts with `testdrive: failed`, give the helper the error once more; if it still fails, show the error and stop. A `warning` line about the step count: ask the helper once to trim (not in a recheck, whose steps are all needed); if it still warns, go on.
+
+   Then make sure what `prepared` promises still works, since preparing data can restart or reconfigure things: every address answers, and every login signs in the way the browser does it, with the same request its sign-in form sends and an `Origin: <app address>` header, for each app address that uses it (a plain `curl` without `Origin` passes even when the browser would be refused).
+   - Broken in the stand's setup (a config, a restarted service): fix it once, add the fix to `restore` if it changed a file or setting, tell the user what you changed, and check again.
+   - Broken in what was built, or still broken after one fix: do not work around it. Tell the user which login fails from which address and stop: steps behind a failing login would all be wasted.
 
 4. **Start the testdrive server** with the Bash tool and `run_in_background: true`:
    `node "${CLAUDE_SKILL_DIR}/server.js" "<absolute run dir>"` (keep both quotes: either path may contain spaces)
@@ -76,13 +80,31 @@ Statuses: `pass` works, `issue` works with issues, `fail` broken, `skip` skipped
 Read `steps.json` and `results.json` of the run. Open every image attached to `fail` and `issue` steps with the Read tool; for videos, give the path and do not open them. Then reply with:
 
 1. One line of totals: works, with issues, broken, skipped, not checked. If there are general notes (`note`), quote them on the next lines as written.
-2. Each broken step, then each step with issues: its number (scenario.step, as on the page) and action, the user's comment, what the screenshots show, and the likely cause in the code (`file:line`) when you can find it.
-3. Skipped and unchecked steps in one short list, with the user's reasons.
-4. A proposed order of fixes, including problems the general notes describe; list ideas and further checks from the notes separately, not as fixes. Then ask which ones to fix. Do not change code until the user agrees.
+2. In a recheck run, first every step that has `previous`, each with a verdict from its old and new status: fixed (now `pass`), better (`fail` → `issue`), not fixed (same status), worse (`issue` → `fail`), not rechecked (`skip` or no status). The items below then cover the steps that are not fixed, as usual.
+3. Each broken step, then each step with issues: its number (scenario.step, as on the page) and action, the user's comment, what the screenshots show, and the likely cause in the code (`file:line`) when you can find it.
+4. Skipped and unchecked steps in one short list, with the user's reasons.
+5. A proposed order of fixes, including problems the general notes describe; list ideas and further checks from the notes separately, not as fixes. Then ask which ones to fix. Do not change code until the user agrees.
 
 If `results.json` is missing, nothing has been marked yet: say so. If `finished` is not `true`, say the run was not finished and the summary covers what has been marked so far.
 
-If `steps.json` has `restore` items and the run folder has no `restored` file, end with those items and ask whether to put them back now (then create `restored`).
+If `steps.json` has `restore` items and the run folder has no `restored` file, end with those items and ask whether to put them back now (then create `restored`). If it has `cleanup` items (test records made only for the check) and the run folder has no `cleaned` file, list them and ask whether to remove them now or keep them for a recheck; once removed, create `cleaned`.
+
+## Recheck
+
+Repeats the broken steps and the steps with issues of a finished run, after fixes.
+
+Source run: the one named in the arguments, otherwise the latest folder in `.testdrive/` by name whose `results.json` has `finished: true`. Say which run you took, and if a newer run is unfinished, mention it and that `/testdrive resume` continues it. Then:
+
+- no such run, or its `results.json` is missing or cannot be read: say so and suggest a new run; never report that as nothing to recheck;
+- a named run that is not finished: say so and suggest `/testdrive resume`;
+- no steps with status `fail` or `issue`: say there is nothing to recheck and stop.
+
+Otherwise take those steps.
+
+Then follow [New run](#new-run) from step 2, with these differences:
+
+- step 2: bring up what the source's `prepared` addresses need;
+- step 3: the run folder is `.testdrive/<YYYY-MM-DD-HHMM>-recheck-<slug>/` (slug: the source folder name without its date and without a leading `recheck-`). Instead of a feature description, the helper prompt gives the absolute source folder, the ids of the steps to recheck, and what was fixed since the source run (from this conversation and `git log`), plus the language and what is running. It ends with "Read `${CLAUDE_SKILL_DIR}/steps-guide.md` first and follow it, including Recheck."
 
 ## Resume
 

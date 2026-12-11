@@ -14,7 +14,8 @@ Your prompt gives you the run folder, what was built and why, the focus, the lan
 - Create the records the steps rely on (a product with a given name, a user who is locked, a setting turned on) through the project's own means: seeders, factories, its API, its console. Use only the local stand or dev environment from your prompt, never a remote or production one.
 - Give records names a person will recognise in the steps, and reuse existing ones when they already fit. Running your preparation twice must not create duplicates.
 - Files a step uploads (an Excel with a wrong row, an image that is too big) go into `<run folder>/files/`, made by you. The step says which file to take; the page offers it for download.
-- Note every change the steps make that should be undone afterwards (a setting switched off, a store type changed): it goes into `restore` in `steps.json`, each item saying what to put back and how.
+- Every change your preparation or the steps make that must be undone afterwards (a setting switched on or off, a store type changed, a config edited) goes into `restore` in `steps.json`, each item saying what to put back and how. Records made only for the check, by you or by the steps (a test product, a test company, an order the person places), go into `cleanup` instead: they may stay, and the user decides.
+- Check every login you list in `prepared` the way a browser uses it: the same request its sign-in form sends, from each app address that uses it, with `Origin: <app address>`. A login that fails there fails for the person too. If the stand's setup is at fault, fix it once and put the fix into `restore`; if what was built is at fault, or it still fails, do not work around it: start your reply with `testdrive: failed: <which login fails from which address>`.
 
 ## 3. Write `steps.json`
 
@@ -31,6 +32,7 @@ Path: `<run folder>/steps.json`.
     { "label": "Wrong rows", "text": "Excel with two broken rows", "file": "bad-rows.xlsx" }
   ],
   "restore": ["Turn Remember me back on in Settings → Security (`settings.remember_me = true`)"],
+  "cleanup": ["User `locked@example.com` (id 42): `php artisan user:delete 42`"],
   "scenarios": [
     {
       "id": "s1",
@@ -49,26 +51,42 @@ Path: `<run folder>/steps.json`.
 ```
 
 - `prepared` is shown above the steps: every address, login, record and file you prepared, one line each. `url` adds an Open button, `file` (a name inside `files/`) a Download button; if both are set, only Open is shown. Text in `backticks` is shown as code and copied on click.
-- `restore` is not shown on the page; whoever started the run puts these back after Finish.
+- `restore` and `cleanup` are not shown on the page. After Finish, `restore` is put back; `cleanup` is offered to the user.
 - Every step needs `do` and `expect` text, every `prepared` item a `label`. Ids: unique, letters, digits and `-` only. `url` only for `http` and `https` addresses.
 
 Rules for steps:
 
 - A scenario is one user journey from start to result. Edge cases (empty fields, wrong input, network errors, double clicks, permissions, long text, empty lists, narrow screens) go in as their own scenarios or steps wherever the feature touches them.
-- A step is one action and one checkable result. Several things to look at in one place are fine in one `expect`; several places (three different forms) are several steps.
-- Never a step for starting, installing, finding login details, creating data, or putting things back: that is done and listed in `prepared`, or goes into `restore`.
+- A step is one action and one checkable result. `expect` names at most three things to look at, all in one place; more things or several places (three different forms) are several steps. A person must be able to tell at a glance whether it matches.
+- Every `expect` follows from code you read. The change is described by its intent; behaviour around it (defaults, what is preselected, existing labels) you check in the code before stating it, or leave out.
+- Never a step for starting, installing, finding login details, creating data, or putting things back: that is done and listed in `prepared`, or goes into `restore` or `cleanup`.
 - Name the prepared data in the step ("add `Ibuprofen 200 mg` to the cart"), so the person never has to invent or look for it.
 - Steps about appearance ("nothing overlaps on a narrow screen") are welcome when the feature changes the interface.
 - Add `url` when a step starts on a specific page.
-- About 25 steps or fewer: fewer, but meaningful.
+- About 25 steps or fewer: fewer, but meaningful. `--check` warns above 25; then merge or cut the least useful (not in a recheck: keep every listed step).
+
+## Recheck
+
+If your prompt names a source run, you are repeating some of its steps after fixes. Sections 2–4 still apply, with these differences:
+
+- Instead of section 1, read the source `steps.json` and `results.json`, and the commits or changes made since then for the fixes.
+- Keep only the steps your prompt lists, with their scenario, `id`, `do`, `expect` and `url`. Rewrite a step only where the fix changed the flow it describes. Drop scenarios left with no steps. `title` is the source title marked as a recheck, in the steps' language; `summary` says what was fixed since the source run.
+- Prepare the data again: the source's `restore`, and its `cleanup` if the user agreed, were applied after it finished, so settings may be back and records gone. Reuse what is still there; copy the source `files/` your steps still need.
+- For each kept step, copy its media from `<source>/media/` into `<run folder>/files/` and add what was seen before:
+
+  ```json
+  "previous": { "status": "fail", "comment": "500 in the console", "media": ["s2-1-1765464800000-c3d4.webm"] }
+  ```
+
+  `status` and `comment` come from the source `results.json`; `media` lists the same files by bare name inside `files/` (drop the `media/` prefix). A source file that is missing: leave it out and say so in your report. The page shows this block above the status buttons.
 
 ## 4. Check and report
 
-Run `node "<testdrive server.js>" "<run folder>" --check` (the path to `server.js` is next to this guide). It also checks that every `prepared` file exists in `files/`. Fix `steps.json` until it prints `testdrive: ok`, at most three attempts; if it still fails, start your reply with `testdrive: failed: <the error>`.
+Run `node "<testdrive server.js>" "<run folder>" --check` (the path to `server.js` is next to this guide). It also checks that every `prepared` and `previous` file exists in `files/`. Fix `steps.json` until it prints `testdrive: ok`, at most three attempts; if it still fails, start your reply with `testdrive: failed: <the error>`.
 
 Then reply with no more than 10 lines:
 
 - `testdrive: ok, N scenarios, M steps`;
 - prepared: what you created, one line;
-- restore: the items you put into `restore`, or "nothing";
+- restore and cleanup: the items you put into each, or "nothing";
 - anything you could not prepare, and the step that covers it.

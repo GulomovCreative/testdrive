@@ -112,6 +112,28 @@ test('uploads media streamed', async (t) => {
   assert.ok(back.equals(buf));
 });
 
+test('finish keeps only the media the results point to', async () => {
+  const dir = makeRun();
+  const s = await startServer(dir);
+  for (const n of ['kept.png', 'removed.png']) assert.equal((await put(s, 'media/s1-1-' + n, 'png')).status, 204);
+  const results = { finished: true, steps: { 's1-1': { status: 'fail', media: ['media/s1-1-kept.png'] } } };
+  assert.equal((await put(s, 'results.json', JSON.stringify(results))).status, 204);
+  assert.equal(await exitedWithin(s), 0);
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'media')), ['s1-1-kept.png']);
+});
+
+test('the server deletes nothing on request', async (t) => {
+  const dir = makeRun();
+  const s = await startServer(dir);
+  t.after(() => s.child.kill());
+  assert.equal((await put(s, 'media/s1-1-1.png', 'png')).status, 204);
+  for (const p of ['media/s1-1-1.png', 'steps.json', 'results.json']) {
+    const r = await fetch(s.url + p, { method: 'DELETE', headers: { Origin: s.origin, 'X-Testdrive-Run': RUN } });
+    assert.equal(r.status, 404, p);
+  }
+  assert.equal(fs.existsSync(path.join(dir, 'media', 's1-1-1.png')), true);
+});
+
 test('blocks traversal', async (t) => {
   const s = await startServer(makeRun());
   t.after(() => s.child.kill());
@@ -250,6 +272,35 @@ test('rejects bad prepared entries with a message', async () => {
   for (const [prepared, what] of cases) await rejected(run(makeRun({ ...STEPS, prepared })), what);
 });
 
+const withPrevious = (previous) => ({ ...STEPS, scenarios: [{ id: 's1', title: 'A', steps: [{ id: 's1-1', do: 'x', expect: 'y', previous }] }] });
+
+test('accepts a step with what was seen before', async () => {
+  const dir = makeRun(withPrevious({ status: 'fail', comment: '500', media: ['s1-1-old.png'] }));
+  fs.mkdirSync(path.join(dir, 'files'));
+  fs.writeFileSync(path.join(dir, 'files', 's1-1-old.png'), 'png');
+  const r = run(dir, '--check');
+  assert.equal(await exitedWithin(r), 0, r.output());
+});
+
+test('accepts what the page can have recorded before', async () => {
+  for (const previous of [{ status: 'pass' }, { status: 'issue' }, { status: 'fail' }, { status: 'skip' }, { status: 'issue', media: [] }]) {
+    const r = run(makeRun(withPrevious(previous)), '--check');
+    assert.equal(await exitedWithin(r), 0, JSON.stringify(previous) + r.output());
+  }
+});
+
+test('rejects bad previous entries with a message', async () => {
+  const cases = [
+    ['fail', 'previous'],
+    [{ status: 'broken' }, 'status'],
+    [{ status: 'fail', comment: 5 }, 'comment'],
+    [{ status: 'fail', media: 'x.png' }, 'media'],
+    [{ status: 'fail', media: ['../steps.json'] }, 'plain name'],
+    [{ status: 'fail', media: ['gone.png'] }, 'missing'],
+  ];
+  for (const [previous, what] of cases) await rejected(run(makeRun(withPrevious(previous))), what);
+});
+
 test('--check validates steps.json and exits without serving or writing', async () => {
   const dir = makeRun();
   const ok = run(dir, '--check');
@@ -257,6 +308,16 @@ test('--check validates steps.json and exits without serving or writing', async 
   assert.match(ok.output(), /testdrive: ok, 1 scenarios, 1 steps/);
   assert.equal(fs.existsSync(path.join(dir, '..', '.gitignore')), false, '--check must not write');
   await rejected(run(makeRun({ scenarios: [] }), '--check'), 'no scenarios');
+});
+
+test('--check warns when there are more than 25 steps', async () => {
+  const many = (n) => ({ ...STEPS, scenarios: [{ id: 's1', title: 'A', steps: Array.from({ length: n }, (_, i) => ({ id: 's1-' + i, do: 'x', expect: 'y' })) }] });
+  const over = run(makeRun(many(26)), '--check');
+  assert.equal(await exitedWithin(over), 0, over.output());
+  assert.match(over.output(), /testdrive: ok, 1 scenarios, 26 steps\ntestdrive: warning: .*25/);
+  const fine = run(makeRun(many(25)), '--check');
+  assert.equal(await exitedWithin(fine), 0);
+  assert.doesNotMatch(fine.output(), /warning/);
 });
 
 test('the shipped fixture passes --check', async () => {

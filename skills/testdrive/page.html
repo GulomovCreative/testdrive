@@ -201,6 +201,9 @@ textarea:focus-visible { border-color: var(--muted-foreground); box-shadow: 0 1p
 .attach input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .attach label:focus-within { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px color-mix(in srgb, var(--muted-foreground) 45%, transparent); }
 .media { display: flex; flex-wrap: wrap; gap: .75rem; }
+.previous { margin-bottom: 1rem; padding-left: .875rem; border-left: 2px solid var(--rail); }
+.previous p { margin: 0; }
+.previous .tag { font-size: inherit; }
 .media:not(:empty) { margin-top: .75rem; }
 .thumb { position: relative; }
 .thumb img, .thumb video { display: block; height: 5.5rem; max-width: 12rem; object-fit: cover; border-radius: var(--radius);
@@ -349,7 +352,7 @@ const STRINGS = {
     pass: 'Работает', issue: 'С замечаниями', fail: 'Не работает', skip: 'Пропустить',
     tag: { pass: 'Работает', issue: 'Замечания', fail: 'Не работает', skip: 'Пропущен' },
     count: { pass: 'работает', issue: 'с замечаниями', fail: 'не работает', skip: 'пропущено', none: 'не проверено' },
-    notes: 'Общие заметки', notesHint: 'Всё, что не про отдельный шаг: общее впечатление, идеи, что ещё проверить', expect: 'Ожидается', open: 'Открыть', download: 'Скачать', prepared: 'Подготовлено', comment: 'Что вы увидели? Ctrl+Enter, чтобы перейти к следующему шагу',
+    before: 'Было', notes: 'Общие заметки', notesHint: 'Всё, что не про отдельный шаг: общее впечатление, идеи, что ещё проверить', expect: 'Ожидается', open: 'Открыть', download: 'Скачать', prepared: 'Подготовлено', comment: 'Что вы увидели? Ctrl+Enter, чтобы перейти к следующему шагу',
     attach: 'Прикрепить файл', attachHint: 'Или перетащите сюда, или вставьте из буфера', remove: 'Убрать файл',
     finish: 'Завершить', confirm: (n) => `Без статуса: ${n}. Нажмите ещё раз`, toDark: 'Тёмная тема', toLight: 'Светлая тема',
     offline: 'Сервер недоступен. Изменения сохраняются в браузере, файлы не загружаются. Запустите /testdrive resume в сессии.',
@@ -364,7 +367,7 @@ const STRINGS = {
     pass: 'Works', issue: 'With issues', fail: 'Broken', skip: 'Skip',
     tag: { pass: 'Works', issue: 'Issues', fail: 'Broken', skip: 'Skipped' },
     count: { pass: 'working', issue: 'with issues', fail: 'broken', skip: 'skipped', none: 'not checked' },
-    notes: 'General notes', notesHint: 'Anything that is not about a single step: overall impression, ideas, what else to check', expect: 'Expected', open: 'Open', download: 'Download', prepared: 'Prepared', comment: 'What did you see? Ctrl+Enter moves to the next step',
+    before: 'Before', notes: 'General notes', notesHint: 'Anything that is not about a single step: overall impression, ideas, what else to check', expect: 'Expected', open: 'Open', download: 'Download', prepared: 'Prepared', comment: 'What did you see? Ctrl+Enter moves to the next step',
     attach: 'Attach a file', attachHint: 'Or drop it here, or paste from the clipboard', remove: 'Remove file',
     finish: 'Finish', confirm: (n) => `${n} without status. Press again`, toDark: 'Dark theme', toLight: 'Light theme',
     offline: 'Server is unreachable. Changes are kept in the browser, files are not uploaded. Run /testdrive resume in the session.',
@@ -533,8 +536,14 @@ function render() {
       const expect = el('div', { class: 'expect' },
         el('div', {}, el('span', { class: 'expect-label' }, T.expect), el('span', { class: 'expect-text' }, ...rich(st.expect))),
         safeUrl(st.url) ? el('a', { class: 'btn btn-outline btn-sm', href: st.url, target: '_blank', rel: 'noopener' }, icon('external'), T.open) : null);
+      const prev = st.previous; // a recheck run: what was seen on this step last time
+      const before = prev ? el('div', { class: 'previous' },
+        el('span', { class: 'expect-label' }, T.before),
+        el('p', { class: 'tag ' + prev.status }, T.tag[prev.status]),
+        prev.comment ? el('p', {}, prev.comment) : null,
+        prev.media?.length ? el('div', { class: 'media' }, ...prev.media.map((m) => el('div', { class: 'thumb' }, preview('files/' + m)))) : null) : null;
       const stepRoot = el('div', { class: 'step', id: 'step-' + st.id }, row,
-        el('div', { class: 'body' }, expect, segmented, comment, media, attach));
+        el('div', { class: 'body' }, expect, before, segmented, comment, media, attach));
       stepRoot.addEventListener('dragover', (e) => { e.preventDefault(); stepRoot.classList.add('drop'); });
       stepRoot.addEventListener('dragleave', () => stepRoot.classList.remove('drop'));
       stepRoot.addEventListener('drop', (e) => {
@@ -568,13 +577,17 @@ function paintStep(id) {
   e.tag.className = 'tag ' + (s || '');
   e.tag.textContent = s === 'issue' || s === 'fail' ? T.tag[s] : '';
   for (const k of STATUSES) e.buttons[k].setAttribute('aria-pressed', String(k === s));
-  e.media.replaceChildren(...(results.steps[id]?.media || []).map((p) => {
-    const video = /\.(webm|mp4|mov|mkv|ogv)$/i.test(p);
-    const preview = video ? el('video', { src: p, controls: true, preload: 'metadata' }) : el('img', { src: p, alt: p });
-    return el('div', { class: 'thumb' }, preview, el('button', { type: 'button', title: T.remove, 'aria-label': T.remove,
-      onclick: () => { entry(id).media = entry(id).media.filter((m) => m !== p); paintStep(id); changed(); } }, icon('x')));
-  }));
+  e.media.replaceChildren(...(results.steps[id]?.media || []).map((p) =>
+    el('div', { class: 'thumb' }, preview(p), el('button', { type: 'button', title: T.remove, 'aria-label': T.remove,
+      onclick: () => {
+        entry(id).media = entry(id).media.filter((m) => m !== p);
+        paintStep(id);
+        changed(); // the file stays on disk until Finish, which drops what the results no longer list
+      } }, icon('x')))));
 }
+
+const preview = (p) => /\.(webm|mp4|mov|mkv|ogv)$/i.test(p)
+  ? el('video', { src: p, controls: true, preload: 'metadata' }) : el('img', { src: p, alt: p });
 
 function paintHeader() {
   const cells = $('top-strip').children;

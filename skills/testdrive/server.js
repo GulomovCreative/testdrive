@@ -37,6 +37,8 @@ function invalid(data) {
       seen.add(st.id);
       if (typeof st.do !== 'string' || typeof st.expect !== 'string') return `step ${st.id} needs "do" and "expect" text`;
       if (!isHttp(st.url)) return `step ${st.id} url must start with http:// or https://`;
+      const bad = st.previous === undefined ? null : invalidPrevious(st.previous);
+      if (bad) return `step ${st.id} previous: ${bad}`;
     }
   }
   if (data.prepared === undefined) return;
@@ -45,9 +47,21 @@ function invalid(data) {
     if (!item || typeof item.label !== 'string') return 'every prepared item needs a label';
     if (!isHttp(item.url)) return `prepared "${item.label}": url must start with http:// or https://`;
     if (item.file === undefined) continue;
-    if (typeof item.file !== 'string' || !SAFE_NAME.test(item.file)) return `prepared file ${JSON.stringify(item.file)} must be a plain name inside files/`;
-    if (!fs.existsSync(path.join(runDir, 'files', item.file))) return `prepared file ${item.file} is missing from files/`;
+    const bad = invalidFile(item.file);
+    if (bad) return `prepared ${bad}`;
   }
+}
+const invalidFile = (name) => typeof name !== 'string' || !SAFE_NAME.test(name) ? `file ${JSON.stringify(name)} must be a plain name inside files/`
+  : !fs.existsSync(path.join(runDir, 'files', name)) ? `file ${name} is missing from files/` : null;
+// What a recheck run carries over from the run it repeats.
+function invalidPrevious(p) {
+  if (!p || typeof p !== 'object') return 'must be an object';
+  if (!['pass', 'issue', 'fail', 'skip'].includes(p.status)) return `bad status ${JSON.stringify(p.status)}`;
+  if (p.comment !== undefined && typeof p.comment !== 'string') return 'comment must be text';
+  if (p.media === undefined) return null;
+  if (!Array.isArray(p.media)) return 'media must be an array of names inside files/';
+  for (const name of p.media) { const bad = invalidFile(name); if (bad) return bad; }
+  return null;
 }
 const problem = invalid(steps);
 if (problem) fail(problem);
@@ -55,6 +69,7 @@ if (process.argv.includes('--check')) {
   // Lets whoever wrote steps.json verify it before a server starts.
   const count = steps.scenarios.reduce((n, sc) => n + sc.steps.length, 0);
   console.log(`testdrive: ok, ${steps.scenarios.length} scenarios, ${count} steps`);
+  if (count > 25) console.log(`testdrive: warning: ${count} steps; a person tires after about 25, so merge or cut the least useful`);
   process.exit(0);
 }
 
@@ -92,6 +107,17 @@ async function readBody(req) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+// Attachments removed on the page keep their files until the end; then media/ keeps only what the results point to.
+function dropRemovedMedia(data) {
+  const kept = new Set(Object.values(data.steps || {}).flatMap((s) => (Array.isArray(s?.media) ? s.media : [])));
+  const dir = path.join(runDir, 'media');
+  try {
+    for (const name of fs.readdirSync(dir)) if (!kept.has('media/' + name)) fs.rmSync(path.join(dir, name), { force: true });
+  } catch (e) {
+    if (e.code !== 'ENOENT') console.error('testdrive: could not tidy media/: ' + e.message); // the results are saved; leftovers are harmless
+  }
+}
+
 async function handle(req, res) {
   // A foreign Host means DNS rebinding: another site resolving its name to 127.0.0.1 to read the run.
   const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
@@ -103,7 +129,7 @@ async function handle(req, res) {
     return send(res, 400, 'bad path');
   }
   const media = p.startsWith('/media/') ? p.slice(7) : null;
-  const prepared = p.startsWith('/files/') ? p.slice(7) : null; // files prepared for the steps, read-only
+  const prepared = p.startsWith('/files/') ? p.slice(7) : null; // prepared files and, in a recheck, last time's media; read-only
   if ((media ?? prepared) !== null && !SAFE_NAME.test(media ?? prepared)) return send(res, 400, 'bad name');
 
   if (req.method === 'GET') {
@@ -139,6 +165,7 @@ async function handle(req, res) {
     if (data.finished === true) {
       finished = true;
       res.on('finish', () => {
+        dropRemovedMedia(data);
         console.log('testdrive: finished ' + file);
         process.exit(0);
       });

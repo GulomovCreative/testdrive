@@ -30,6 +30,7 @@ claude plugin install testdrive@testdrive
 |---|---|
 | `/testdrive` | New run for what was built in this session |
 | `/testdrive only the checkout form` | New run limited to a part of it |
+| `/testdrive recheck` | After fixes, repeat the steps that were broken or had issues in the latest finished run, with what you saw last time next to each |
 | `/testdrive resume` | Reopen the latest unfinished run (also from a new session) |
 | `/testdrive collect` | Summarize the latest run from disk, finished or not |
 
@@ -42,7 +43,7 @@ Runs are stored in the project under test:
   .gitignore              keeps runs out of git
   2026-12-11-1430-email-sign-in/
     steps.json            the steps and what was prepared for them
-    files/                files the steps upload, offered for download on the page
+    files/                files the steps upload, offered for download on the page (in a recheck, also last time's screenshots and videos)
     results.json          your statuses, comments and general notes (saved as you go)
     media/                screenshots and videos
 ```

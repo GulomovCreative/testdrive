@@ -1,6 +1,9 @@
 {
   "name": "testdrive",
-  "owner": { "name": "GulomovCreative" },
+  "description": "The testdrive plugin for Claude Code: manual e2e test runs with results back in the session.",
+  "owner": {
+    "name": "GulomovCreative"
+  },
   "plugins": [
     {
       "name": "testdrive",

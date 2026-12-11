@@ -45,12 +45,14 @@ body {
   margin: 0; background: var(--background); color: var(--foreground);
   font: 400 .875rem/1.25rem "Inter Tight", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-feature-settings: "liga" 0, "cv03", "cv04", "cv11"; -webkit-font-smoothing: antialiased;
+  display: flex; flex-direction: column; min-height: 100vh; /* main grows, so a short run still has the bar at the bottom */
 }
+main.container { flex: 1; }
 button, textarea, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: none; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px color-mix(in srgb, var(--muted-foreground) 45%, transparent); }
 svg.i { width: 1rem; height: 1rem; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.container { max-width: 54rem; margin: 0 auto; padding: 0 1.5rem; }
+.container { width: 100%; max-width: 54rem; margin: 0 auto; padding: 0 1.5rem; }
 .tabular { font-variant-numeric: tabular-nums; }
 
 /* Top bar: brand, run, live progress, Finish */
@@ -110,6 +112,14 @@ h1 { margin: 0; color: var(--heading); font-size: 1.875rem; line-height: 2.25rem
 .badge.issue { background: var(--warning-soft); color: var(--warning-text); }
 .badge.fail { background: var(--error-soft); color: var(--error-text); }
 .badge.skip, .badge.none { background: var(--neutral-soft); color: var(--neutral-text); }
+
+/* Prepared by Claude before the run: stand address, logins, files */
+.prepared { margin-bottom: 2.5rem; }
+.prepared-title { margin: 0 0 .625rem .25rem; color: var(--heading); font-size: 1rem; line-height: 1.5rem; font-weight: 600; letter-spacing: -.01em; }
+.prep-row { display: grid; grid-template-columns: 11rem 1fr auto; gap: 1rem; align-items: center; padding: .625rem .75rem .625rem 1.25rem; min-height: 3rem; }
+.prep-row + .prep-row { border-top: 1px solid var(--rail); }
+.prep-label { color: var(--muted-foreground); }
+.prep-value { color: var(--heading); min-width: 0; overflow-wrap: anywhere; }
 
 /* Scenarios */
 .scenario + .scenario { margin-top: 2rem; }
@@ -267,6 +277,8 @@ body.finished .top-progress, body.finished #finish { display: none; }
   .step.active::before { display: none; } /* the open step has no room beside its body for the rail */
   .body { padding-left: 1rem; padding-right: 1rem; }
   .expect { flex-direction: column; align-items: flex-start; }
+  .prep-row { grid-template-columns: 1fr auto; gap: .25rem .75rem; padding-left: 1rem; }
+  .prep-label { grid-column: 1 / -1; font-size: .75rem; line-height: 1rem; }
   .topbar .run, .top-progress .strip, .brand-name { display: none; }
   .top-progress { margin-right: 0; }
   .topbar .container { gap: .5rem; }
@@ -288,6 +300,7 @@ body.finished .top-progress, body.finished #finish { display: none; }
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
   <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
   <symbol id="i-clip" viewBox="0 0 24 24"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
@@ -311,7 +324,7 @@ body.finished .top-progress, body.finished #finish { display: none; }
     <div class="legend" id="counts"></div>
   </div>
 </div>
-<main class="container" id="main"></main>
+<main class="container" id="main"><section class="prepared" id="prepared" hidden><h2 class="prepared-title" id="prepared-title"></h2><div class="steps" id="prepared-list"></div></section></main>
 <footer><div class="container">
   <div class="keys" id="keys"></div>
   <div class="prefs">
@@ -335,7 +348,7 @@ const STRINGS = {
     pass: 'Работает', issue: 'С замечаниями', fail: 'Не работает', skip: 'Пропустить',
     tag: { pass: 'Работает', issue: 'Замечания', fail: 'Не работает', skip: 'Пропущен' },
     count: { pass: 'работает', issue: 'с замечаниями', fail: 'не работает', skip: 'пропущено', none: 'не проверено' },
-    expect: 'Ожидается', open: 'Открыть', comment: 'Что вы увидели? Ctrl+Enter, чтобы перейти к следующему шагу',
+    expect: 'Ожидается', open: 'Открыть', download: 'Скачать', prepared: 'Подготовлено', comment: 'Что вы увидели? Ctrl+Enter, чтобы перейти к следующему шагу',
     attach: 'Прикрепить файл', attachHint: 'Или перетащите сюда, или вставьте из буфера', remove: 'Убрать файл',
     finish: 'Завершить', confirm: (n) => `Без статуса: ${n}. Нажмите ещё раз`, toDark: 'Тёмная тема', toLight: 'Светлая тема',
     offline: 'Сервер недоступен. Изменения сохраняются в браузере, файлы не загружаются. Запустите /testdrive resume в сессии.',
@@ -349,7 +362,7 @@ const STRINGS = {
     pass: 'Works', issue: 'With issues', fail: 'Broken', skip: 'Skip',
     tag: { pass: 'Works', issue: 'Issues', fail: 'Broken', skip: 'Skipped' },
     count: { pass: 'working', issue: 'with issues', fail: 'broken', skip: 'skipped', none: 'not checked' },
-    expect: 'Expected', open: 'Open', comment: 'What did you see? Ctrl+Enter moves to the next step',
+    expect: 'Expected', open: 'Open', download: 'Download', prepared: 'Prepared', comment: 'What did you see? Ctrl+Enter moves to the next step',
     attach: 'Attach a file', attachHint: 'Or drop it here, or paste from the clipboard', remove: 'Remove file',
     finish: 'Finish', confirm: (n) => `${n} without status. Press again`, toDark: 'Dark theme', toLight: 'Light theme',
     offline: 'Server is unreachable. Changes are kept in the browser, files are not uploaded. Run /testdrive resume in the session.',
@@ -367,6 +380,7 @@ const STATUS_ICON = { pass: 'check', issue: 'bang', fail: 'x', skip: 'minus' };
 const KEY_STATUS = { 1: 'pass', 2: 'issue', 3: 'fail', s: 'skip' };
 const NS = 'http://www.w3.org/2000/svg';
 const $ = (id) => document.getElementById(id);
+const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : null); // no javascript: or file: links from steps.json
 
 let localNewer = false, runName, steps, order = [], results, activeId, saveTimer, retryTimer, offline = false, foreign = false, finishArmed = false, uploading = 0;
 const els = {}; // step id -> { root, node, index, tag, buttons, comment, media }
@@ -479,6 +493,15 @@ function render() {
   $('done-title').textContent = T.done;
   $('done-text').textContent = T.doneText;
 
+  if (steps.prepared?.length) {
+    $('prepared').hidden = false;
+    $('prepared-title').textContent = T.prepared;
+    $('prepared-list').append(...steps.prepared.map((item) => el('div', { class: 'prep-row' },
+      el('span', { class: 'prep-label' }, item.label), el('span', { class: 'prep-value' }, ...rich(item.text || item.url || item.file)),
+      safeUrl(item.url) ? el('a', { class: 'btn btn-outline btn-sm', href: item.url, target: '_blank', rel: 'noopener' }, icon('external'), T.open)
+        : item.file ? el('a', { class: 'btn btn-outline btn-sm', href: 'files/' + item.file, download: item.file }, icon('download'), T.download) : el('span'))));
+  }
+
   steps.scenarios.forEach((sc, si) => {
     const list = el('div', { class: 'steps' });
     const count = el('span', { class: 'scenario-count' });
@@ -506,7 +529,7 @@ function render() {
         el('label', { class: 'btn btn-outline btn-sm' }, icon('clip'), T.attach, fileInput), T.attachHint);
       const expect = el('div', { class: 'expect' },
         el('div', {}, el('span', { class: 'expect-label' }, T.expect), el('span', { class: 'expect-text' }, ...rich(st.expect))),
-        st.url ? el('a', { class: 'btn btn-outline btn-sm', href: st.url, target: '_blank', rel: 'noopener' }, icon('external'), T.open) : null);
+        safeUrl(st.url) ? el('a', { class: 'btn btn-outline btn-sm', href: st.url, target: '_blank', rel: 'noopener' }, icon('external'), T.open) : null);
       const stepRoot = el('div', { class: 'step', id: 'step-' + st.id }, row,
         el('div', { class: 'body' }, expect, segmented, comment, media, attach));
       stepRoot.addEventListener('dragover', (e) => { e.preventDefault(); stepRoot.classList.add('drop'); });
@@ -716,7 +739,7 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'k' || e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
   else if (KEY_STATUS[k]) { e.preventDefault(); setStatus(activeId, KEY_STATUS[k]); } // else the key lands in the focused comment
   else if (k === 'c') { e.preventDefault(); els[activeId].comment.focus(); }
-  else if (k === 'o') { const st = findStep(activeId); if (st.url) window.open(st.url, '_blank', 'noopener'); }
+  else if (k === 'o') { const url = safeUrl(findStep(activeId).url); if (url) window.open(url, '_blank', 'noopener'); }
 });
 
 document.addEventListener('paste', (e) => {

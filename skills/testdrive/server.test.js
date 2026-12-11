@@ -194,3 +194,32 @@ test('writes .gitignore only inside .testdrive', async (t) => {
   t.after(() => s.child.kill());
   assert.equal(fs.existsSync(path.join(dir, '..', '.gitignore')), false);
 });
+
+test('serves prepared files from files/', async (t) => {
+  const dir = makeRun({ ...STEPS, prepared: [{ label: 'Excel', file: 'bad-rows.xlsx' }] });
+  fs.mkdirSync(path.join(dir, 'files'));
+  fs.writeFileSync(path.join(dir, 'files', 'bad-rows.xlsx'), 'xlsx-bytes');
+  const s = await startServer(dir);
+  t.after(() => s.child.kill());
+  const r = await fetch(s.url + 'files/bad-rows.xlsx');
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), 'xlsx-bytes');
+  assert.notEqual((await fetch(s.url + 'files/..%2Fsteps.json')).status, 200);
+});
+
+test('rejects prepared entry without label or with a bad file name', async () => {
+  for (const prepared of [[{ text: 'no label' }], [{ label: 'x', file: '../steps.json' }], { label: 'not an array' }]) {
+    const r = run(makeRun({ ...STEPS, prepared }));
+    assert.equal(await exitedWithin(r), 1, JSON.stringify(prepared));
+  }
+});
+
+test('--check validates steps.json and exits without serving', async () => {
+  const ok = spawn(process.execPath, [SERVER, makeRun(), '--check', '--no-open']);
+  let out = '';
+  ok.stdout.on('data', (d) => (out += d));
+  assert.equal(await new Promise((r) => ok.on('exit', r)), 0);
+  assert.match(out, /testdrive: ok, 1 scenarios, 1 steps/);
+  const bad = spawn(process.execPath, [SERVER, makeRun({ scenarios: [] }), '--check', '--no-open']);
+  assert.equal(await new Promise((r) => bad.on('exit', r)), 1);
+});

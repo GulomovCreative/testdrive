@@ -6,12 +6,13 @@ const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const { pipeline } = require('node:stream/promises');
 
+const SAFE_NAME = /^[\w-][\w.-]*$/; // no slashes, no leading dot: blocks traversal and hidden files
 const fail = (msg) => {
   console.error('testdrive: ' + msg);
   process.exit(1);
 };
 
-if (!process.argv[2]) fail('usage: node server.js <run dir> [--no-open]');
+if (!process.argv[2]) fail('usage: node server.js <run dir> [--no-open | --check]');
 const runDir = path.resolve(process.argv[2]);
 const runName = path.basename(runDir);
 const noOpen = process.argv.includes('--no-open');
@@ -35,9 +36,21 @@ function invalid(data) {
       if (typeof st.do !== 'string' || typeof st.expect !== 'string') return `step ${st.id} needs "do" and "expect" text`;
     }
   }
+  if (data.prepared === undefined) return;
+  if (!Array.isArray(data.prepared)) return 'prepared must be an array';
+  for (const item of data.prepared) {
+    if (typeof item.label !== 'string') return 'every prepared item needs a label';
+    if (item.file !== undefined && !SAFE_NAME.test(item.file)) return `prepared file ${JSON.stringify(item.file)} must be a plain name inside files/`;
+  }
 }
 const problem = invalid(steps);
 if (problem) fail(problem);
+if (process.argv.includes('--check')) {
+  // Lets whoever wrote steps.json verify it before a server starts.
+  const count = steps.scenarios.reduce((n, sc) => n + sc.steps.length, 0);
+  console.log(`testdrive: ok, ${steps.scenarios.length} scenarios, ${count} steps`);
+  process.exit(0);
+}
 
 // Only inside .testdrive/: a run dir elsewhere must not hide its parent folder from git.
 const gitignore = path.join(runDir, '..', '.gitignore');
@@ -48,7 +61,6 @@ const TYPES = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
 };
-const SAFE_NAME = /^[\w-][\w.-]*$/; // no slashes, no leading dot: blocks traversal and hidden files
 let port;
 
 function send(res, code, body = '', type = 'text/plain; charset=utf-8') {
@@ -85,7 +97,8 @@ async function handle(req, res) {
     return send(res, 400, 'bad path');
   }
   const media = p.startsWith('/media/') ? p.slice(7) : null;
-  if (media !== null && !SAFE_NAME.test(media)) return send(res, 400, 'bad name');
+  const prepared = p.startsWith('/files/') ? p.slice(7) : null; // files Claude prepared for the steps, read-only
+  if ((media ?? prepared) !== null && !SAFE_NAME.test(media ?? prepared)) return send(res, 400, 'bad name');
 
   if (req.method === 'GET') {
     if (p === '/') return serveFile(res, path.join(__dirname, 'page.html'));
@@ -96,6 +109,7 @@ async function handle(req, res) {
       return fs.existsSync(file) ? serveFile(res, file) : send(res, 200, '{}', TYPES['.json']);
     }
     if (media) return serveFile(res, path.join(runDir, 'media', media));
+    if (prepared) return serveFile(res, path.join(runDir, 'files', prepared));
     return send(res, 404, 'not found');
   }
 

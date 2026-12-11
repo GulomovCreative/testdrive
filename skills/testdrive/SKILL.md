@@ -1,6 +1,6 @@
 ---
 name: testdrive
-description: Manual end-to-end check of the feature built in this session. Writes test steps grouped by scenario (edge cases included), opens a local page where the user marks each step as working, working with issues or broken, comments and attaches screenshots and videos, then brings the results back into this session. Use when the user wants to test, try out or verify a feature by hand.
+description: Manual end-to-end check of the feature built in this session. Prepares the stand and test data, writes test steps grouped by scenario (edge cases included), opens a local page where the user marks each step as working, working with issues or broken, comments and attaches screenshots and videos, then brings the results back into this session. Use when the user wants to test, try out or verify a feature by hand.
 argument-hint: "[focus] | resume [run] | collect [run]"
 allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/server.js":*), Bash(node --version)
 ---
@@ -15,54 +15,40 @@ Runs live in `.testdrive/` at the project root (the git root, or the session's w
 
 Before starting a server, run `node --version`. If Node is missing, tell the user that testdrive needs Node.js (any LTS) and stop.
 
+The person only checks. Everything a machine can do before the check — starting the stand, login details, test data, files to upload, putting settings back afterwards — is your job, not a step.
+
 ## New run
 
-1. **Gather context.** What was built in this conversation, plus `git status --short` and `git diff HEAD` (no commits yet: `git diff` and `git diff --cached`), new untracked files that belong to the feature, and commits made during this session. Outside git, use the conversation only. If the user gave a focus, cover only that.
-2. **Write the steps** following [Steps](#steps), in the language of this conversation.
-3. **Save** them as `.testdrive/<YYYY-MM-DD-HHMM>-<slug>/steps.json` (local time; slug: a few lowercase latin words for the feature, joined by `-`).
-4. **Start the server** with the Bash tool and `run_in_background: true`:
+1. **Gather context, briefly.** What was built in this conversation, `git status --short` and `git diff HEAD --stat` (no commits yet: `git diff --stat` and `git diff --cached --stat`), and commits made during this session. Outside git, use the conversation only. If the user gave a focus, cover only that. Do not print the full diff here: the helper in step 3 reads it.
+
+2. **Bring up what the steps need.** Do this yourself, in this session: processes started by a helper die with it.
+   - Find how the project runs: `CLAUDE.md`, `README`, `Makefile`, `package.json` scripts, compose files, `scripts/`. Prefer the project's own stand or dev command.
+   - For each address the steps need (web, API, a second app): if it already answers (`curl -s -o /dev/null -w '%{http_code}' <url>`), reuse it. Otherwise start it with the Bash tool and `run_in_background: true`, then wait until it answers with one command, for example `for i in $(seq 60); do curl -s -o /dev/null <url> && break; node -e "setTimeout(()=>{},2000)"; done`.
+   - Remember each address and login: they go into `prepared`.
+   - Only what you cannot start (a physical device, secrets you do not have, a paid outside service) becomes a step, and the step says why.
+
+3. **Have a helper write the steps**, so drafts, data commands and the steps file stay out of this session. Use the Agent tool (general-purpose, foreground) with a prompt that contains:
+   - the absolute run folder: `.testdrive/<YYYY-MM-DD-HHMM>-<slug>/` (local time; slug: a few lowercase latin words for the feature, joined by `-`);
+   - 3–8 lines on what was built and why, the user's focus, and the language of this conversation (steps are written in it);
+   - what is running: addresses, logins, how the data is reached (database, API, console command);
+   - "Read `${CLAUDE_SKILL_DIR}/steps-guide.md` first and follow it."
+
+   The helper prepares the data and files, writes `steps.json`, checks it and returns a short report. Without an Agent tool, follow `${CLAUDE_SKILL_DIR}/steps-guide.md` yourself.
+
+4. **Start the testdrive server** with the Bash tool and `run_in_background: true`:
    `node "${CLAUDE_SKILL_DIR}/server.js" "<absolute run dir>"` (keep both quotes: either path may contain spaces)
-   It prints `testdrive: http://127.0.0.1:<port>/` and opens the page in the browser in the background. Read the task output once to get that line.
-5. **Tell the user in one line:** the URL, how many scenarios and steps, and that results will come back here by themselves when they press Finish. Then end your turn. Do not poll, sleep or read the output again.
-6. **When the background command ends:**
-   - exit code 0 and `testdrive: finished <path>`: write the [Summary](#summary);
-   - anything else: show its output and suggest `/testdrive resume`.
+   It prints `testdrive: http://127.0.0.1:<port>/` and opens the page in the browser in the background. Read the task output until that line appears, then stop reading it.
 
-## Steps
+5. **Tell the user in one or two lines:** the URL, how many scenarios and steps, what you prepared (stand address, data), and that results will come back here by themselves when they press Finish. Then end your turn. Do not poll, sleep or read the output again.
 
-- A scenario is one user journey from start to result. Edge cases (empty fields, wrong input, network errors, double clicks, permissions, long text, empty lists, narrow screens) go in as their own scenarios or steps wherever the feature touches them.
-- A step is one action and one checkable result. Put values to type, commands and paths in `backticks`: the page shows them as code and copies them on click.
-- Steps about appearance ("nothing overlaps on a narrow screen") are welcome when the feature changes the interface.
-- The user starts the app under test. If it must be running, the first step of the first scenario says how (the command in backticks).
-- Add `url` when a step starts on a specific page.
-- Keep it to about 25 steps or fewer: fewer, but meaningful.
+6. **When a background command ends:**
+   - the testdrive server, exit code 0 and `testdrive: finished <path>`: put back what `restore` in `steps.json` lists, then write the [Summary](#summary). Leave the stand running so fixes can be checked on it, and say how to stop it;
+   - a stand or app process you started: the run is not over. Tell the user it stopped, show the last lines of its output, start it again and keep waiting;
+   - the testdrive server with any other exit: show its output and suggest `/testdrive resume`.
 
 ## Formats
 
-`steps.json` (you write it; ids are unique, letters, digits and `-` only):
-
-```json
-{
-  "title": "Email sign-in",
-  "summary": "Added email and password sign-in, validation errors and Remember me.",
-  "scenarios": [
-    {
-      "id": "s1",
-      "title": "Successful sign-in",
-      "steps": [
-        {
-          "id": "s1-1",
-          "do": "Open the sign-in page, enter `test@example.com` and `secret`, press Sign in",
-          "expect": "Dashboard opens, the user's name is in the header",
-          "url": "http://localhost:3000/login"
-        }
-      ]
-    }
-  ]
-}
-```
-
-`results.json` (the page writes it):
+The helper writes `steps.json` as described in `steps-guide.md`. The page writes `results.json`:
 
 ```json
 {
@@ -88,11 +74,11 @@ Read `steps.json` and `results.json` of the run. Open every image attached to `f
 3. Skipped and unchecked steps in one short list, with the user's reasons.
 4. A proposed order of fixes, then ask which ones to fix. Do not change code until the user agrees.
 
-If `finished` is not `true`, say the run was not finished and the summary covers what has been marked so far.
+If `results.json` is missing, nothing has been marked yet: say so. If `finished` is not `true`, say the run was not finished and the summary covers what has been marked so far.
 
 ## Resume
 
-Run folder: the one named in the arguments, otherwise the latest folder in `.testdrive/` (by name) whose `results.json` is missing or has `finished` other than `true`. None: say so and suggest a new run. Start the server on it as in New run step 4 and continue from step 5. The page restores everything marked so far.
+Run folder: the one named in the arguments, otherwise the latest folder in `.testdrive/` (by name) whose `results.json` is missing or has `finished` other than `true`. None: say so and suggest a new run. Check that the addresses in its `prepared` still answer and bring up whatever is down, as in New run step 2. Then start the server on it as in step 4 and continue from step 5. The page restores everything marked so far.
 
 ## Collect
 

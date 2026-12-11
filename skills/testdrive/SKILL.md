@@ -47,12 +47,19 @@ The person only checks. Everything a machine can do before the check — startin
    `node "${CLAUDE_SKILL_DIR}/server.js" "<absolute run dir>"` (keep both quotes: either path may contain spaces)
    It prints `testdrive: http://127.0.0.1:<port>/` and opens the page in the browser in the background. Read the task output until that line appears, then stop reading it.
 
-5. **Tell the user in one or two lines:** the URL, how many scenarios and steps, what you prepared (stand address, data), and that results will come back here by themselves when they press Finish. Then end your turn. Do not poll, sleep or read the output again.
+5. **Start the question listener** with the Bash tool, `run_in_background: true` and `timeout: 7200000`:
+   `node "${CLAUDE_SKILL_DIR}/server.js" "<absolute run dir>" --wait`
+   It ends as soon as the person asks something about a step on the page (Ask Claude), so this session wakes on it.
 
-6. **When a background command ends:**
+6. **Tell the user in one or two lines:** the URL, how many scenarios and steps, what you prepared (stand address, data), that they can ask about any step with Ask Claude and get the answer on the page, and that results will come back here by themselves when they press Finish. Then end your turn. Do not poll, sleep or read the output again.
+
+7. **When a background command ends:**
    - the testdrive server, exit code 0 and `testdrive: finished <path>`: put back what `restore` in `steps.json` lists, then create an empty `restored` file in the run folder, then write the [Summary](#summary). Leave the stand running so fixes can be checked on it, and say how to stop it;
    - a stand or app process you started: the run is not over. Tell the user it stopped and show the last lines of its output. Start it again once and keep waiting; if it stops a second time, say the run goes on without it and do not restart it again;
    - the testdrive server before it printed its URL: it did not start. Show its output, fix the cause (a bad `steps.json`, no free port) and start it again;
+   - the question listener, `testdrive: ask <file>`: read the question (`step`, `kind`, `text`), the step in `steps.json`, its status, comment and images in `results.json` (open the images with Read). Answer in the language of the steps, in at most 8 lines, into `<same name>.answer.md` next to the question; the page shows it under the step within seconds. `kind` is a hint: `why` explain the cause with `file:line`; `bug` say plainly whether it is a bug or intended; `idea` one to three concrete improvements; `fix` (or a text that asks for a fix) fix the code and say what changed (`file:line`) and that the step can be checked again; a large or risky fix is described, not made. Then start the listener again as in step 5 and end your turn without a chat reply, unless something failed;
+   - the question listener, `testdrive: run over`: nothing to do, the server's own end brings the results;
+   - the question listener with no `testdrive:` line (stopped by a time limit): if the server is still running, start the listener again as in step 5, silently;
    - the testdrive server with any other exit: show its output and suggest `/testdrive resume`. Nothing from `restore` has been put back yet.
 
 ## Formats
@@ -77,12 +84,12 @@ Statuses: `pass` works, `issue` works with issues, `fail` broken, `skip` skipped
 
 ## Summary
 
-Read `steps.json` and `results.json` of the run. Open every image attached to `fail` and `issue` steps with the Read tool; for videos, give the path and do not open them. Then reply with:
+Read `steps.json` and `results.json` of the run, and the questions and answers in `asks/`. Open every image attached to `fail` and `issue` steps with the Read tool; for videos, give the path and do not open them. Then reply with:
 
 1. One line of totals: works, with issues, broken, skipped, not checked. If there are general notes (`note`), quote them on the next lines as written.
 2. In a recheck run, first every step that has `previous`, each with a verdict from its old and new status: fixed (now `pass`), better (`fail` → `issue`), not fixed (same status), worse (`issue` → `fail`), not rechecked (`skip` or no status). The items below then cover the steps that are not fixed, as usual.
 3. Each broken step, then each step with issues: its number (scenario.step, as on the page) and action, the user's comment, what the screenshots show, and the likely cause in the code (`file:line`) when you can find it.
-4. Skipped and unchecked steps in one short list, with the user's reasons.
+4. Skipped and unchecked steps in one short list, with the user's reasons. Then the questions asked from the page, one line each, with what was done (answered, fixed at `file:line`).
 5. A proposed order of fixes, including problems the general notes describe; list ideas and further checks from the notes separately, not as fixes. Then ask which ones to fix. Do not change code until the user agrees.
 
 If `results.json` is missing, nothing has been marked yet: say so. If `finished` is not `true`, say the run was not finished and the summary covers what has been marked so far.
@@ -108,7 +115,7 @@ Then follow [New run](#new-run) from step 2, with these differences:
 
 ## Resume
 
-Run folder: the one named in the arguments, otherwise the latest folder in `.testdrive/` (by name) that has `steps.json` and whose `results.json` is missing or has `finished` other than `true`. None: say so and suggest a new run. Check that the addresses in its `prepared` still answer and bring up whatever is down, as in New run step 2. Then start the server on it as in step 4 and continue from step 5. The page restores everything marked so far.
+Run folder: the one named in the arguments, otherwise the latest folder in `.testdrive/` (by name) that has `steps.json` and whose `results.json` is missing or has `finished` other than `true`. None: say so and suggest a new run. Check that the addresses in its `prepared` still answer and bring up whatever is down, as in New run step 2. Then start the server on it as in step 4 and continue from step 5. Answer any question in `asks/` that has no `.answer.md` yet. The page restores everything marked so far.
 
 ## Collect
 

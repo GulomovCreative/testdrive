@@ -46,6 +46,7 @@ Runs are stored in the project under test:
     files/                files the steps upload, offered for download on the page (in a recheck, also last time's screenshots and videos)
     results.json          your statuses, comments and general notes (saved as you go)
     media/                screenshots and videos
+    asks/                 questions from Ask Claude and their answers
 ```
 
 ## The page
@@ -55,6 +56,7 @@ Runs are stored in the project under test:
 - Everything is saved to the run folder as you go and to the browser's storage, so a reload loses nothing except a file that is still uploading. If the session was closed, run `/testdrive resume` and keep going.
 - Light and dark themes follow the system, and the interface follows the browser's language (Russian or English); both can be switched in the bottom bar and are remembered.
 - Finish refuses while files are still uploading, so an upload is never cut off.
+- **Ask Claude** under every step: «Why?», «Is it a bug?», «Fix it», «Better way?» or your own question. It reaches the same session right away (no API key: a background `server.js --wait` ends when a question arrives, and Claude Code wakes the session), and the answer shows up under the step. «Copy prompt» puts the whole step into a prompt for another chat.
 
 ## How results get back
 

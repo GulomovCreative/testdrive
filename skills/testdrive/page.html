@@ -201,6 +201,29 @@ textarea:focus-visible { border-color: var(--muted-foreground); box-shadow: 0 1p
 .attach input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .attach label:focus-within { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px color-mix(in srgb, var(--muted-foreground) 45%, transparent); }
 .media { display: flex; flex-wrap: wrap; gap: .75rem; }
+
+/* Ask Claude: a question about a step reaches the session right away; the answer appears under the step. */
+.ask { margin-top: 1rem; border-top: 1px dashed var(--border-strong); padding-top: .875rem; }
+.ask-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.chip { height: 1.75rem; padding: 0 .625rem; border-radius: 999px; border: 1px solid var(--input); background: var(--card); font-size: .75rem; color: var(--foreground); display: inline-flex; align-items: center; gap: .375rem; }
+.chip:hover { background: var(--muted); }
+.chip.on { background: var(--ink); color: var(--ink-foreground); border-color: var(--ink); }
+.chip.ask-toggle { font-weight: 600; color: var(--muted-foreground); }
+.chip.ask-toggle svg.i { color: var(--accent); }
+.ask-form { display: none; margin-top: .625rem; }
+.ask.open .ask-form { display: block; }
+.ask-form textarea { min-height: 3.5rem; }
+.ask-actions { display: flex; align-items: center; gap: .5rem; margin-top: .5rem; color: var(--faint); font-size: .75rem; }
+.ask-actions .spacer { flex: 1; }
+.thread { display: flex; flex-direction: column; gap: .5rem; margin-top: .75rem; }
+.bubble { padding: .5rem .75rem; border-radius: 10px; font-size: .8125rem; line-height: 1.25rem; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 92%; }
+.bubble.q { align-self: flex-end; background: var(--muted); color: var(--heading); border-bottom-right-radius: 3px; }
+.bubble.a { align-self: flex-start; background: color-mix(in srgb, var(--accent) 9%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); border-bottom-left-radius: 3px; }
+.bubble.wait { align-self: flex-start; color: var(--muted-foreground); font-style: italic; background: none; padding-left: 0; }
+.bubble.wait::before { content: ''; display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; background: var(--accent); margin-right: .5rem; animation: pulse 1.2s ease-in-out infinite; }
+.answer-code { margin: .375rem 0; padding: .5rem .625rem; border-radius: 6px; background: var(--muted); font: .75rem/1.125rem ui-monospace, monospace; white-space: pre-wrap; }
+@keyframes pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .bubble.wait::before { animation: none; } }
 .previous { margin-bottom: 1rem; padding-left: .875rem; border-left: 2px solid var(--rail); }
 .previous p { margin: 0; }
 .previous .tag { font-size: inherit; }
@@ -307,6 +330,8 @@ body.finished .top-progress, body.finished #finish { display: none; }
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17v4M17 19h4"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4z"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
@@ -354,6 +379,10 @@ const STRINGS = {
     count: { pass: 'работает', issue: 'с замечаниями', fail: 'не работает', skip: 'пропущено', none: 'не проверено' },
     before: 'Было', notes: 'Общие заметки', notesHint: 'Всё, что не про отдельный шаг: общее впечатление, идеи, что ещё проверить', expect: 'Ожидается', open: 'Открыть', download: 'Скачать', prepared: 'Подготовлено', comment: 'Что вы увидели? Ctrl+Enter, чтобы перейти к следующему шагу',
     attach: 'Прикрепить файл', attachHint: 'Или перетащите сюда, или вставьте из буфера', remove: 'Убрать файл',
+    ask: 'Спросить Claude', askKinds: { why: 'Почему так?', bug: 'Это баг?', fix: 'Почини', idea: 'Как лучше?' },
+    askPrefill: { why: 'Почему здесь так происходит?', bug: 'Это баг или так задумано?', fix: 'Почини это, пожалуйста.', idea: 'Как сделать это удобнее?' },
+    askPlaceholder: 'Вопрос про этот шаг. Claude сам видит шаг, ваш статус, комментарий и скриншоты', askSend: 'Отправить', askCopy: 'Копировать промпт',
+    askHint: 'Ctrl+Enter, чтобы отправить', askSent: 'Отправлено Claude', askWait: 'Claude смотрит…', askFailed: 'Не удалось отправить вопрос', promptCopied: 'Промпт скопирован',
     finish: 'Завершить', confirm: (n) => `Без статуса: ${n}. Нажмите ещё раз`, toDark: 'Тёмная тема', toLight: 'Светлая тема',
     offline: 'Сервер недоступен. Изменения сохраняются в браузере, файлы не загружаются. Запустите /testdrive resume в сессии.',
     foreign: 'Эта вкладка от другого прогона, изменения здесь не сохраняются.',
@@ -369,6 +398,10 @@ const STRINGS = {
     count: { pass: 'working', issue: 'with issues', fail: 'broken', skip: 'skipped', none: 'not checked' },
     before: 'Before', notes: 'General notes', notesHint: 'Anything that is not about a single step: overall impression, ideas, what else to check', expect: 'Expected', open: 'Open', download: 'Download', prepared: 'Prepared', comment: 'What did you see? Ctrl+Enter moves to the next step',
     attach: 'Attach a file', attachHint: 'Or drop it here, or paste from the clipboard', remove: 'Remove file',
+    ask: 'Ask Claude', askKinds: { why: 'Why?', bug: 'Is it a bug?', fix: 'Fix it', idea: 'Better way?' },
+    askPrefill: { why: 'Why does this happen here?', bug: 'Is this a bug or intended?', fix: 'Please fix this.', idea: 'How could this be easier to use?' },
+    askPlaceholder: 'A question about this step. Claude sees the step, your status, comment and screenshots', askSend: 'Send', askCopy: 'Copy prompt',
+    askHint: 'Ctrl+Enter sends', askSent: 'Sent to Claude', askWait: 'Claude is looking…', askFailed: 'Could not send the question', promptCopied: 'Prompt copied',
     finish: 'Finish', confirm: (n) => `${n} without status. Press again`, toDark: 'Dark theme', toLight: 'Light theme',
     offline: 'Server is unreachable. Changes are kept in the browser, files are not uploaded. Run /testdrive resume in the session.',
     foreign: 'This tab belongs to another run, changes here are not saved.',
@@ -543,7 +576,7 @@ function render() {
         prev.comment ? el('p', {}, prev.comment) : null,
         prev.media?.length ? el('div', { class: 'media' }, ...prev.media.map((m) => el('div', { class: 'thumb' }, preview('files/' + m)))) : null) : null;
       const stepRoot = el('div', { class: 'step', id: 'step-' + st.id }, row,
-        el('div', { class: 'body' }, expect, before, segmented, comment, media, attach));
+        el('div', { class: 'body' }, expect, before, segmented, comment, media, attach, askBlock(st)));
       stepRoot.addEventListener('dragover', (e) => { e.preventDefault(); stepRoot.classList.add('drop'); });
       stepRoot.addEventListener('dragleave', () => stepRoot.classList.remove('drop'));
       stepRoot.addEventListener('drop', (e) => {
@@ -566,6 +599,103 @@ function render() {
   paintHeader();
   paintTheme();
   activate(order.find((id) => !statusOf(id)) || order[0], false);
+}
+
+// --- Ask Claude: questions go to asks/ in the run; the session waits on them (server.js --wait) and writes answers back.
+const asks = new Map(); // step id -> { thread }
+let askPoll;
+
+function askBlock(st) {
+  let kind = 'free';
+  const text = el('textarea', { placeholder: T.askPlaceholder, 'aria-label': T.ask });
+  const thread = el('div', { class: 'thread', 'aria-live': 'polite' });
+  const chips = Object.entries(T.askKinds).map(([k, label]) => el('button', { class: 'chip', type: 'button', 'data-kind': k, onclick: () => {
+    kind = k;
+    chips.forEach((c) => c.classList.toggle('on', c.dataset.kind === k));
+    root.classList.add('open');
+    text.value = T.askPrefill[k];
+    text.focus();
+  } }, label));
+  const send = async () => {
+    const q = text.value.trim();
+    if (!q) return text.focus();
+    await flush(); // the session should read the latest status and comment when the question wakes it
+    try {
+      const r = await fetch('asks/' + Date.now() + '-' + st.id + '.json', { method: 'PUT', headers: { 'X-Testdrive-Run': runName },
+        body: JSON.stringify({ step: st.id, kind, text: q }) });
+      if (!r.ok) throw new Error(r.status);
+    } catch {
+      return toast('error', T.askFailed);
+    }
+    text.value = '';
+    kind = 'free';
+    chips.forEach((c) => c.classList.remove('on'));
+    toast('success', T.askSent, { duration: 2500, icon: 'send' });
+    refreshAsks();
+  };
+  text.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); send(); }
+  });
+  const copy = () => navigator.clipboard.writeText(promptFor(st, text.value.trim())).then(() => toast('success', T.promptCopied, { duration: 2000, icon: 'copy' }), () => {});
+  const root = el('div', { class: 'ask' },
+    el('div', { class: 'ask-head' },
+      el('button', { class: 'chip ask-toggle', type: 'button', onclick: () => { root.classList.toggle('open'); if (root.classList.contains('open')) text.focus(); } }, icon('spark'), T.ask),
+      ...chips),
+    el('div', { class: 'ask-form' }, text,
+      el('div', { class: 'ask-actions' }, T.askHint, el('span', { class: 'spacer' }),
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: copy }, icon('copy'), T.askCopy),
+        el('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: send }, icon('send'), T.askSend))),
+    thread);
+  asks.set(st.id, { thread });
+  return root;
+}
+
+// Everything about the step as a prompt, for asking in another chat.
+function promptFor(st, question) {
+  const r = results.steps[st.id] || {};
+  return [
+    `Feature: ${steps.title}` + (steps.summary ? ` (${steps.summary})` : ''),
+    `Step ${els[st.id].index}: ${st.do}`,
+    `Expected: ${st.expect}`,
+    st.url ? `Page: ${st.url}` : null,
+    `My result: ${r.status ? T.tag[r.status] : '-'}` + (r.comment ? `. Comment: ${r.comment}` : ''),
+    r.media?.length ? `Screenshots: ${r.media.join(', ')} (in the run folder ${runName})` : null,
+    '',
+    question || T.askPrefill.why,
+  ].filter((x) => x !== null).join('\n');
+}
+
+// Answers are short Markdown: code fences, **bold**, `code` and "- " lists, all through textContent.
+function md(text) {
+  const out = [];
+  String(text).split(/```[\w-]*\n?/).forEach((part, i) => {
+    if (i % 2 === 1) return out.push(el('pre', { class: 'answer-code' }, part.replace(/\n$/, '')));
+    part.split('**').forEach((bit, j) => {
+      const nodes = rich(bit.replace(/^- /gm, '• '));
+      out.push(...(j % 2 ? [el('strong', {}, ...nodes)] : nodes));
+    });
+  });
+  return out;
+}
+
+async function refreshAsks() {
+  clearTimeout(askPoll);
+  let list;
+  try {
+    list = await (await fetch('asks', { cache: 'no-store' })).json();
+  } catch {
+    askPoll = setTimeout(refreshAsks, 5000); // the server may be restarting (resume): keep trying
+    return;
+  }
+  const byStep = new Map();
+  for (const a of list) (byStep.get(a.step) || byStep.set(a.step, []).get(a.step)).push(a);
+  for (const [stepId, { thread }] of asks) {
+    thread.replaceChildren(...(byStep.get(stepId) || []).flatMap((a) => [
+      el('div', { class: 'bubble q' }, a.text),
+      a.answer ? el('div', { class: 'bubble a' }, ...md(a.answer.trim())) : el('div', { class: 'bubble wait' }, T.askWait),
+    ]));
+  }
+  if (list.some((a) => !a.answer)) askPoll = setTimeout(refreshAsks, 2500);
 }
 
 function paintStep(id) {
@@ -801,6 +931,7 @@ const findStep = (id) => steps.scenarios.flatMap((s) => s.steps).find((s) => s.i
   $('finish').addEventListener('click', finish);
   $('theme').addEventListener('click', toggleTheme);
   if (localNewer) flush(); // edits made while the server was down
+  refreshAsks();
 })();
 </script>
 </body>

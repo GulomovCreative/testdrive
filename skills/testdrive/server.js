@@ -12,10 +12,37 @@ const fail = (msg) => {
   process.exit(1);
 };
 
-if (!process.argv[2]) fail('usage: node server.js <run dir> [--no-open | --check]');
+if (!process.argv[2]) fail('usage: node server.js <run dir> [--no-open | --check | --wait]');
 const runDir = path.resolve(process.argv[2]);
 const runName = path.basename(runDir);
 const noOpen = process.argv.includes('--no-open');
+const asksDir = path.join(runDir, 'asks');
+
+// --wait: a short background command for the session. It ends when the page asks Claude something about a step
+// (prints the question file and marks it seen) or when the run is finished; Claude Code wakes the session on its end.
+if (process.argv.includes('--wait')) {
+  const isFinished = () => {
+    try { return JSON.parse(fs.readFileSync(path.join(runDir, 'results.json'), 'utf8')).finished === true; } catch { return false; }
+  };
+  const tick = () => {
+    let names = [];
+    try { names = fs.readdirSync(asksDir).filter((n) => n.endsWith('.json')).sort(); } catch {}
+    for (const n of names) {
+      const seen = path.join(asksDir, n.replace(/\.json$/, '.seen'));
+      if (fs.existsSync(seen)) continue;
+      fs.writeFileSync(seen, '');
+      console.log('testdrive: ask ' + path.join(asksDir, n));
+      process.exit(0);
+    }
+    if (isFinished()) {
+      console.log('testdrive: run over');
+      process.exit(0);
+    }
+    setTimeout(tick, 1000);
+  };
+  tick();
+  return;
+}
 
 let steps;
 try {
@@ -137,8 +164,9 @@ async function handle(req, res) {
     return send(res, 400, 'bad path');
   }
   const media = p.startsWith('/media/') ? p.slice(7) : null;
+  const ask = p.startsWith('/asks/') ? p.slice(6) : null; // a question from the page: asks/<id>.json
   const prepared = p.startsWith('/files/') ? p.slice(7) : null; // prepared files and, in a recheck, last time's media; read-only
-  if ((media ?? prepared) !== null && !SAFE_NAME.test(media ?? prepared)) return send(res, 400, 'bad name');
+  if ((media ?? prepared ?? ask) !== null && !SAFE_NAME.test(media ?? prepared ?? ask)) return send(res, 400, 'bad name');
 
   if (req.method === 'GET') {
     if (p === '/') return serveFile(res, path.join(__dirname, 'page.html'), { page: true });
@@ -148,6 +176,7 @@ async function handle(req, res) {
       const file = path.join(runDir, 'results.json');
       return fs.existsSync(file) ? serveFile(res, file) : send(res, 200, '{}', TYPES['.json']);
     }
+    if (p === '/asks') return send(res, 200, JSON.stringify(listAsks()), TYPES['.json']);
     if (media) return serveFile(res, path.join(runDir, 'media', media), { userFile: true });
     if (prepared) return serveFile(res, path.join(runDir, 'files', prepared), { userFile: true });
     return send(res, 404, 'not found');
@@ -181,6 +210,24 @@ async function handle(req, res) {
     return send(res, 204);
   }
 
+  if (ask) {
+    if (finished) return send(res, 409, 'run finished');
+    if (!/^[\w-]+\.json$/.test(ask)) return send(res, 400, 'bad name');
+    let data;
+    try {
+      data = JSON.parse(await readBody(req));
+    } catch {
+      return send(res, 400, 'bad json');
+    }
+    if (!data || typeof data.text !== 'string' || !data.text.trim()) return send(res, 400, 'empty question');
+    fs.mkdirSync(asksDir, { recursive: true });
+    const file = path.join(asksDir, ask);
+    if (fs.existsSync(file)) return send(res, 409, 'already asked');
+    fs.writeFileSync(file + '.tmp', JSON.stringify({ step: data.step, kind: data.kind, text: data.text, at: new Date().toISOString() }, null, 2));
+    fs.renameSync(file + '.tmp', file);
+    return send(res, 204);
+  }
+
   if (media) {
     const file = path.join(runDir, 'media', media);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -193,6 +240,22 @@ async function handle(req, res) {
     return send(res, 204);
   }
   return send(res, 404, 'not found');
+}
+
+// Questions with the session's answers (asks/<id>.answer.md) for the page to show under their steps.
+function listAsks() {
+  let names = [];
+  try { names = fs.readdirSync(asksDir).filter((n) => n.endsWith('.json')).sort(); } catch {}
+  return names.flatMap((n) => {
+    try {
+      const q = JSON.parse(fs.readFileSync(path.join(asksDir, n), 'utf8'));
+      const base = path.join(asksDir, n.replace(/\.json$/, ''));
+      const answer = fs.existsSync(base + '.answer.md') ? fs.readFileSync(base + '.answer.md', 'utf8') : null;
+      return [{ id: n.replace(/\.json$/, ''), step: q.step, kind: q.kind, text: q.text, at: q.at, answer }];
+    } catch {
+      return [];
+    }
+  });
 }
 
 function launch(cmd, args) {

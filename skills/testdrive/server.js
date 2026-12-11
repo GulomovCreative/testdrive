@@ -89,14 +89,22 @@ function send(res, code, body = '', type = 'text/plain; charset=utf-8') {
   res.end(body);
 }
 
-function serveFile(res, file) {
+// The page's own policy: it loads nothing from other origins.
+const PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+// Types the page shows as thumbnails; any other attached or prepared file is sent as a download.
+const INLINE = /^(image\/(png|jpeg|gif|webp)|video\/)/;
+function serveFile(res, file, { page = false, userFile = false } = {}) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return send(res, 404, 'not found');
-    res.writeHead(200, {
-      'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
-      'Content-Length': st.size,
-      'Cache-Control': 'no-store',
-    });
+    const type = TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
+    const headers = { 'Content-Type': type, 'Content-Length': st.size, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+    if (page) headers['Content-Security-Policy'] = PAGE_CSP;
+    if (userFile) {
+      // An uploaded .html must never run on this origin: it could call the API and rewrite the run's results.
+      headers['Content-Security-Policy'] = "default-src 'none'; img-src 'self'; media-src 'self'; sandbox";
+      if (!INLINE.test(type)) headers['Content-Disposition'] = 'attachment';
+    }
+    res.writeHead(200, headers);
     pipeline(fs.createReadStream(file), res).catch(() => res.destroy()); // an unreadable file must not take the server down
   });
 }
@@ -133,15 +141,15 @@ async function handle(req, res) {
   if ((media ?? prepared) !== null && !SAFE_NAME.test(media ?? prepared)) return send(res, 400, 'bad name');
 
   if (req.method === 'GET') {
-    if (p === '/') return serveFile(res, path.join(__dirname, 'page.html'));
+    if (p === '/') return serveFile(res, path.join(__dirname, 'page.html'), { page: true });
     if (p === '/run') return send(res, 200, JSON.stringify({ name: runName }), TYPES['.json']);
     if (p === '/steps.json') return serveFile(res, path.join(runDir, 'steps.json'));
     if (p === '/results.json') {
       const file = path.join(runDir, 'results.json');
       return fs.existsSync(file) ? serveFile(res, file) : send(res, 200, '{}', TYPES['.json']);
     }
-    if (media) return serveFile(res, path.join(runDir, 'media', media));
-    if (prepared) return serveFile(res, path.join(runDir, 'files', prepared));
+    if (media) return serveFile(res, path.join(runDir, 'media', media), { userFile: true });
+    if (prepared) return serveFile(res, path.join(runDir, 'files', prepared), { userFile: true });
     return send(res, 404, 'not found');
   }
 
@@ -238,17 +246,25 @@ const server = http.createServer((req, res) =>
   }),
 );
 
+// One 'listening' handler for all attempts: a callback per attempt would print (and open) every port tried.
+server.once('listening', () => {
+  port = server.address().port;
+  // From here on an error is not about the port: say what it is instead of "cannot listen".
+  server.removeAllListeners('error');
+  server.on('error', (e) => fail('server error: ' + e.message));
+  const url = `http://127.0.0.1:${port}/`;
+  console.log('testdrive: ' + url);
+  if (!noOpen) openBrowser(url);
+});
+
 function listen(p, triesLeft) {
   server.once('error', (e) => {
-    if (e.code === 'EADDRINUSE' && triesLeft > 1) return listen(p + 1, triesLeft - 1);
-    fail('cannot listen: ' + e.message);
+    if (e.code !== 'EADDRINUSE') fail('cannot listen: ' + e.message);
+    if (triesLeft > 1) return listen(p + 1, triesLeft - 1);
+    fail(`ports ${p - TRIES + 1}-${p} are all taken: stop old testdrive servers or whatever holds them`);
   });
-  server.listen(p, '127.0.0.1', () => {
-    port = p;
-    const url = `http://127.0.0.1:${p}/`;
-    console.log('testdrive: ' + url);
-    if (!noOpen) openBrowser(url);
-  });
+  server.listen(p, '127.0.0.1');
 }
 
-listen(preferredPort(runName), 20);
+const TRIES = 20;
+listen(preferredPort(runName), TRIES);

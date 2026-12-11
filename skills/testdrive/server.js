@@ -1,0 +1,202 @@
+#!/usr/bin/env node
+// Serves a testdrive run: page.html, steps.json, results.json draft and media. Exits on finish.
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn, spawnSync } = require('node:child_process');
+const { pipeline } = require('node:stream/promises');
+
+const fail = (msg) => {
+  console.error('testdrive: ' + msg);
+  process.exit(1);
+};
+
+if (!process.argv[2]) fail('usage: node server.js <run dir> [--no-open]');
+const runDir = path.resolve(process.argv[2]);
+const runName = path.basename(runDir);
+const noOpen = process.argv.includes('--no-open');
+
+let steps;
+try {
+  steps = JSON.parse(fs.readFileSync(path.join(runDir, 'steps.json'), 'utf8'));
+} catch (e) {
+  fail('cannot read steps.json: ' + e.message);
+}
+// steps.json is written by a model: reject what the page would render wrong, so it gets rewritten.
+function invalid(data) {
+  if (!Array.isArray(data.scenarios) || !data.scenarios.length) return 'steps.json has no scenarios';
+  const seen = new Set();
+  for (const [i, sc] of data.scenarios.entries()) {
+    if (!Array.isArray(sc.steps) || !sc.steps.length) return `scenario ${i + 1} has no steps`;
+    for (const st of sc.steps) {
+      if (typeof st.id !== 'string' || !/^[A-Za-z0-9-]+$/.test(st.id)) return `bad step id ${JSON.stringify(st.id)}: use letters, digits and -`;
+      if (seen.has(st.id)) return `duplicate step id ${st.id}`;
+      seen.add(st.id);
+      if (typeof st.do !== 'string' || typeof st.expect !== 'string') return `step ${st.id} needs "do" and "expect" text`;
+    }
+  }
+}
+const problem = invalid(steps);
+if (problem) fail(problem);
+
+// Only inside .testdrive/: a run dir elsewhere must not hide its parent folder from git.
+const gitignore = path.join(runDir, '..', '.gitignore');
+if (path.basename(path.dirname(runDir)) === '.testdrive' && !fs.existsSync(gitignore)) fs.writeFileSync(gitignore, '*\n');
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
+};
+const SAFE_NAME = /^[\w-][\w.-]*$/; // no slashes, no leading dot: blocks traversal and hidden files
+let port;
+
+function send(res, code, body = '', type = 'text/plain; charset=utf-8') {
+  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+  res.end(body);
+}
+
+function serveFile(res, file) {
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) return send(res, 404, 'not found');
+    res.writeHead(200, {
+      'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
+      'Content-Length': st.size,
+      'Cache-Control': 'no-store',
+    });
+    fs.createReadStream(file).pipe(res);
+  });
+}
+
+async function readBody(req) {
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+async function handle(req, res) {
+  // A foreign Host means DNS rebinding: another site resolving its name to 127.0.0.1 to read the run.
+  const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
+  if (!hosts.includes(req.headers.host)) return send(res, 403, 'foreign host');
+  let p;
+  try {
+    p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  } catch {
+    return send(res, 400, 'bad path');
+  }
+  const media = p.startsWith('/media/') ? p.slice(7) : null;
+  if (media !== null && !SAFE_NAME.test(media)) return send(res, 400, 'bad name');
+
+  if (req.method === 'GET') {
+    if (p === '/') return serveFile(res, path.join(__dirname, 'page.html'));
+    if (p === '/run') return send(res, 200, JSON.stringify({ name: runName }), TYPES['.json']);
+    if (p === '/steps.json') return serveFile(res, path.join(runDir, 'steps.json'));
+    if (p === '/results.json') {
+      const file = path.join(runDir, 'results.json');
+      return fs.existsSync(file) ? serveFile(res, file) : send(res, 200, '{}', TYPES['.json']);
+    }
+    if (media) return serveFile(res, path.join(runDir, 'media', media));
+    return send(res, 404, 'not found');
+  }
+
+  // Writes only from our own page: a foreign tab sends a different Origin, an old tab of another run a different run name.
+  const origin = req.headers.origin;
+  if (origin && !hosts.some((h) => origin === 'http://' + h)) return send(res, 403, 'foreign origin');
+  if (req.headers['x-testdrive-run'] !== runName) return send(res, 409, 'another run');
+  if (req.method !== 'PUT') return send(res, 404, 'not found');
+
+  if (p === '/results.json') {
+    let data;
+    try {
+      data = JSON.parse(await readBody(req));
+    } catch {
+      return send(res, 400, 'bad json');
+    }
+    const file = path.join(runDir, 'results.json');
+    fs.writeFileSync(file + '.tmp', JSON.stringify(data, null, 2));
+    fs.renameSync(file + '.tmp', file);
+    if (data.finished === true) {
+      res.on('finish', () => {
+        console.log('testdrive: finished ' + file);
+        process.exit(0);
+      });
+    }
+    return send(res, 204);
+  }
+
+  if (media) {
+    const file = path.join(runDir, 'media', media);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    try {
+      await pipeline(req, fs.createWriteStream(file));
+    } catch {
+      fs.rmSync(file, { force: true });
+      return send(res, 500, 'upload failed');
+    }
+    return send(res, 204);
+  }
+  return send(res, 404, 'not found');
+}
+
+function launch(cmd, args) {
+  try {
+    const child = spawn(cmd, args, { detached: true, stdio: 'ignore' });
+    child.on('error', () => {}); // no browser opener: the URL is already printed
+    child.unref();
+  } catch {}
+}
+
+// Hyprland focuses a window that asks for activation when focus_on_activate is on; turn it off around the open.
+function hyprFocusOnActivate(on) {
+  if (on === undefined) {
+    const r = spawnSync('hyprctl', ['-j', 'getoption', 'misc:focus_on_activate'], { encoding: 'utf8' });
+    try {
+      const j = JSON.parse(r.stdout);
+      return j.bool ?? Boolean(j.int);
+    } catch {
+      return false;
+    }
+  }
+  // Lua config (0.55+) takes eval; older hyprlang config takes keyword.
+  const r = spawnSync('hyprctl', ['eval', `hl.config({ misc = { focus_on_activate = ${on} } })`], { encoding: 'utf8' });
+  if ((r.stdout || '').trim() !== 'ok') spawnSync('hyprctl', ['keyword', 'misc:focus_on_activate', on ? '1' : '0']);
+}
+
+function openBrowser(url) {
+  if (process.platform === 'darwin') return launch('open', ['-g', url]);
+  if (process.platform === 'win32') return launch('cmd', ['/c', 'start', '', url]); // Windows has no reliable background open
+  if (process.env.HYPRLAND_INSTANCE_SIGNATURE && hyprFocusOnActivate()) {
+    hyprFocusOnActivate(false);
+    let restored = false;
+    const restore = () => restored || ((restored = true), hyprFocusOnActivate(true));
+    process.on('exit', restore);
+    setTimeout(restore, 1500).unref();
+  }
+  launch('xdg-open', [url]);
+}
+
+// Same run, same port: the page's localStorage is per origin, so resume should land on the same address.
+function preferredPort(name) {
+  let h = 5381;
+  for (const ch of name) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;
+  return 4747 + (h % 100);
+}
+
+const server = http.createServer((req, res) =>
+  handle(req, res).catch((e) => send(res, 500, String(e && e.message))),
+);
+
+function listen(p, triesLeft) {
+  server.once('error', (e) => {
+    if (e.code === 'EADDRINUSE' && triesLeft > 1) return listen(p + 1, triesLeft - 1);
+    fail('cannot listen: ' + e.message);
+  });
+  server.listen(p, '127.0.0.1', () => {
+    port = p;
+    const url = `http://127.0.0.1:${p}/`;
+    console.log('testdrive: ' + url);
+    if (!noOpen) openBrowser(url);
+  });
+}
+
+listen(preferredPort(runName), 20);

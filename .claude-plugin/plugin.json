@@ -1,0 +1,5 @@
+{
+  "name": "testdrive",
+  "description": "Manual e2e test runs for the feature you just built: a steps page with statuses, comments, screenshots and videos, results back in the session.",
+  "version": "0.1.0"
+}

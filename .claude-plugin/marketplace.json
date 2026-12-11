@@ -1,0 +1,11 @@
+{
+  "name": "testdrive",
+  "owner": { "name": "GulomovCreative" },
+  "plugins": [
+    {
+      "name": "testdrive",
+      "source": "./",
+      "description": "Manual e2e test runs for the feature you just built, results back in the session."
+    }
+  ]
+}

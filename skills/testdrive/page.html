@@ -113,7 +113,7 @@ h1 { margin: 0; color: var(--heading); font-size: 1.875rem; line-height: 2.25rem
 .badge.fail { background: var(--error-soft); color: var(--error-text); }
 .badge.skip, .badge.none { background: var(--neutral-soft); color: var(--neutral-text); }
 
-/* Prepared by Claude before the run: stand address, logins, files */
+/* Prepared before the run: stand address, logins, files */
 .prepared { margin-bottom: 2.5rem; }
 .prepared-title { margin: 0 0 .625rem .25rem; color: var(--heading); font-size: 1rem; line-height: 1.5rem; font-weight: 600; letter-spacing: -.01em; }
 .prep-row { display: grid; grid-template-columns: 11rem 1fr auto; gap: 1rem; align-items: center; padding: .625rem .75rem .625rem 1.25rem; min-height: 3rem; }
@@ -243,7 +243,7 @@ body.finished .top-progress, body.finished #finish { display: none; }
 .done-card p { color: var(--muted-foreground); margin: .375rem 0 1.5rem; }
 .done-card .strip { width: 100%; }
 
-/* Toasts: compact ink cards (same ink as Finish and the current stop), newest on top, at most three */
+/* Toasts: compact ink cards (same ink as Finish), newest on top, at most three */
 .toasts { position: fixed; top: 4.25rem; right: 1.5rem; left: 1.5rem; z-index: 100; display: flex; flex-direction: column;
   align-items: flex-end; gap: .5rem; pointer-events: none; }
 .toast { position: relative; overflow: hidden; pointer-events: auto; display: flex; align-items: flex-start; gap: .625rem;
@@ -354,7 +354,8 @@ const STRINGS = {
     offline: 'Сервер недоступен. Изменения сохраняются в браузере, файлы не загружаются. Запустите /testdrive resume в сессии.',
     foreign: 'Эта вкладка от другого прогона, изменения здесь не сохраняются.',
     uploadFailed: 'Файл не загрузился', uploading: 'Загружаю файл', attached: 'Файл прикреплён', copied: 'Скопировано',
-    reconnected: 'Связь с сервером восстановлена', close: 'Закрыть', loadFailed: 'Не удалось загрузить прогон: ',
+    reconnected: 'Связь с сервером восстановлена', savedAgain: 'Изменения снова сохраняются',
+    saveFailed: 'Сервер не смог сохранить изменения, пока они только в браузере', finishFailed: 'Не удалось завершить: сервер не сохранил результаты', close: 'Закрыть', loadFailed: 'Не удалось загрузить прогон: ',
     waitUploads: 'Дождитесь загрузки файлов', done: 'Готово', doneText: 'Результаты отправлены в сессию. Вкладку можно закрыть.', copy: 'Скопировать',
     keys: [['j k', 'шаг'], ['1 2 3', 'статус'], ['s', 'пропустить'], ['c', 'комментарий'], ['o', 'открыть ссылку'], ['Esc', 'выйти из поля'], ['Ctrl+Enter', 'следующий шаг']],
   },
@@ -368,7 +369,8 @@ const STRINGS = {
     offline: 'Server is unreachable. Changes are kept in the browser, files are not uploaded. Run /testdrive resume in the session.',
     foreign: 'This tab belongs to another run, changes here are not saved.',
     uploadFailed: 'Upload failed', uploading: 'Uploading file', attached: 'File attached', copied: 'Copied',
-    reconnected: 'Connection to the server restored', close: 'Close', loadFailed: 'Could not load the run: ',
+    reconnected: 'Connection to the server restored', savedAgain: 'Saving works again',
+    saveFailed: 'The server could not save your changes; for now they are only in the browser', finishFailed: 'Could not finish: the server did not save the results', close: 'Close', loadFailed: 'Could not load the run: ',
     waitUploads: 'Wait until the files finish uploading', done: 'Done', doneText: 'Results are back in the session. You can close this tab.', copy: 'Copy',
     keys: [['j k', 'step'], ['1 2 3', 'status'], ['s', 'skip'], ['c', 'comment'], ['o', 'open link'], ['Esc', 'leave field'], ['Ctrl+Enter', 'next step']],
   },
@@ -488,7 +490,7 @@ function render() {
   $('summary').textContent = steps.summary || '';
   $('run-name').textContent = runName;
   $('lang').append(...Object.keys(STRINGS).map((l) => el('button', { type: 'button', 'aria-pressed': String(l === LANG),
-    onclick: () => { localStorage.setItem('testdrive:lang', l); location.reload(); } }, l.toUpperCase()))); // state is saved, a reload loses nothing
+    onclick: () => { localStorage.setItem('testdrive:lang', l); location.reload(); } }, l.toUpperCase()))); // state is saved; only a file still uploading is cut off
   $('keys').append(...T.keys.map(([k, v]) => el('span', {}, el('kbd', {}, k), ' ' + v)));
   $('done-title').textContent = T.done;
   $('done-text').textContent = T.doneText;
@@ -636,27 +638,32 @@ function put(path, body) {
 }
 
 async function flush() {
-  if (foreign) return false;
+  if (foreign || document.body.classList.contains('finished')) return false; // the run is over; a late save has nowhere to go
+  let r;
   try {
-    const r = await put('results.json', JSON.stringify(results));
-    if (r.status === 409) return setBanner('foreign'), false;
-    if (!r.ok) throw new Error(r.status);
-    setBanner(null);
-    return true;
+    r = await put('results.json', JSON.stringify(results));
   } catch {
     setBanner('offline');
     return false;
   }
+  if (r.status === 409) return setBanner('foreign'), false;
+  // The server answered but could not save (a full disk, say): telling the user it is unreachable would send them to resume for nothing.
+  if (!r.ok) return setBanner('saveFailed', `${r.status} ${await r.text()}`), false;
+  setBanner(null);
+  return true;
 }
 
-function setBanner(kind) {
+let saveFailing = false;
+function setBanner(kind, detail = '') {
   if (kind === 'foreign') foreign = true;
-  if (offline && !kind) toast('success', T.reconnected);
+  if (!kind && offline) toast('success', T.reconnected);
+  if (!kind && saveFailing) toast('success', T.savedAgain);
   offline = kind === 'offline';
+  saveFailing = kind === 'saveFailed';
   $('banner').classList.toggle('on', !!kind || foreign);
-  $('banner-text').textContent = foreign ? T.foreign : kind ? T[kind] : '';
+  $('banner-text').textContent = foreign ? T.foreign : kind ? T[kind] + (detail ? ': ' + detail : '') : '';
   clearInterval(retryTimer);
-  if (offline) retryTimer = setInterval(flush, 3000);
+  if (offline || saveFailing) retryTimer = setInterval(flush, 3000);
 }
 
 async function upload(id, file) {
@@ -712,7 +719,7 @@ async function finish() {
   results.finished = true;
   results.updatedAt = new Date().toISOString();
   localStorage.setItem(storeKey(), JSON.stringify(results));
-  if (!(await flush())) { results.finished = false; return; }
+  if (!(await flush())) { results.finished = false; return toast('error', T.finishFailed); }
   clearInterval(retryTimer);
   $('done-strip').append(...[...$('top-strip').children].map((c) => el('span', { class: c.className })));
   document.body.classList.add('finished');
@@ -737,7 +744,7 @@ document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === 'j' || e.key === 'ArrowDown') { e.preventDefault(); move(1); }
   else if (k === 'k' || e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
-  else if (KEY_STATUS[k]) { e.preventDefault(); setStatus(activeId, KEY_STATUS[k]); } // else the key lands in the focused comment
+  else if (KEY_STATUS[k]) { e.preventDefault(); setStatus(activeId, KEY_STATUS[k]); } // setStatus may focus the comment, and the key would be typed into it
   else if (k === 'c') { e.preventDefault(); els[activeId].comment.focus(); }
   else if (k === 'o') { const url = safeUrl(findStep(activeId).url); if (url) window.open(url, '_blank', 'noopener'); }
 });

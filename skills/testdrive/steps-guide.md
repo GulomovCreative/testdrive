@@ -10,6 +10,7 @@ Your prompt gives you the run folder, what was built and why, the focus, the lan
 
 ## 2. Prepare data and files
 
+- Never start servers, watchers or anything long-running: they die when you finish. If something you need is down, say so in your report.
 - Create the records the steps rely on (a product with a given name, a user who is locked, a setting turned on) through the project's own means: seeders, factories, its API, its console. Use only the local stand or dev environment from your prompt, never a remote or production one.
 - Give records names a person will recognise in the steps, and reuse existing ones when they already fit. Running your preparation twice must not create duplicates.
 - Files a step uploads (an Excel with a wrong row, an image that is too big) go into `<run folder>/files/`, made by you. The step says which file to take; the page offers it for download.
@@ -47,9 +48,9 @@ Path: `<run folder>/steps.json`.
 }
 ```
 
-- `prepared` is shown above the steps: every address, login, record and file you prepared, one line each. `url` adds an Open button, `file` (a name inside `files/`) a Download button. Text in `backticks` is shown as code and copied on click.
+- `prepared` is shown above the steps: every address, login, record and file you prepared, one line each. `url` adds an Open button, `file` (a name inside `files/`) a Download button; if both are set, only Open is shown. Text in `backticks` is shown as code and copied on click.
 - `restore` is not shown on the page; whoever started the run puts these back after Finish.
-- Ids: unique, letters, digits and `-` only. `url` only for `http` and `https` addresses.
+- Every step needs `do` and `expect` text, every `prepared` item a `label`. Ids: unique, letters, digits and `-` only. `url` only for `http` and `https` addresses.
 
 Rules for steps:
 
@@ -63,7 +64,7 @@ Rules for steps:
 
 ## 4. Check and report
 
-Run `node "<testdrive server.js>" "<run folder>" --check` (the path to `server.js` is next to this guide) and fix `steps.json` until it prints `testdrive: ok`.
+Run `node "<testdrive server.js>" "<run folder>" --check` (the path to `server.js` is next to this guide). It also checks that every `prepared` file exists in `files/`. Fix `steps.json` until it prints `testdrive: ok`, at most three attempts; if it still fails, start your reply with `testdrive: failed: <the error>`.
 
 Then reply with no more than 10 lines:
 

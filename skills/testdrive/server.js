@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Serves a testdrive run: page.html, steps.json, results.json draft and media. Exits on finish.
+// Serves a testdrive run: page.html, steps.json, results.json, media/ and prepared files/. Exits on finish; --check only validates steps.json.
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -23,24 +23,30 @@ try {
 } catch (e) {
   fail('cannot read steps.json: ' + e.message);
 }
-// steps.json is written by a model: reject what the page would render wrong, so it gets rewritten.
+// steps.json is generated: reject what the page would render wrong, so it gets rewritten.
 function invalid(data) {
+  if (!data || typeof data !== 'object') return 'steps.json must be an object';
   if (!Array.isArray(data.scenarios) || !data.scenarios.length) return 'steps.json has no scenarios';
   const seen = new Set();
+  const isHttp = (u) => u === undefined || /^https?:\/\//i.test(u); // a javascript: or file: link must never reach the page
   for (const [i, sc] of data.scenarios.entries()) {
-    if (!Array.isArray(sc.steps) || !sc.steps.length) return `scenario ${i + 1} has no steps`;
+    if (!sc || !Array.isArray(sc.steps) || !sc.steps.length) return `scenario ${i + 1} has no steps`;
     for (const st of sc.steps) {
-      if (typeof st.id !== 'string' || !/^[A-Za-z0-9-]+$/.test(st.id)) return `bad step id ${JSON.stringify(st.id)}: use letters, digits and -`;
+      if (!st || typeof st.id !== 'string' || !/^[A-Za-z0-9-]+$/.test(st.id)) return `bad step id ${JSON.stringify(st?.id)}: use letters, digits and -`;
       if (seen.has(st.id)) return `duplicate step id ${st.id}`;
       seen.add(st.id);
       if (typeof st.do !== 'string' || typeof st.expect !== 'string') return `step ${st.id} needs "do" and "expect" text`;
+      if (!isHttp(st.url)) return `step ${st.id} url must start with http:// or https://`;
     }
   }
   if (data.prepared === undefined) return;
   if (!Array.isArray(data.prepared)) return 'prepared must be an array';
   for (const item of data.prepared) {
-    if (typeof item.label !== 'string') return 'every prepared item needs a label';
-    if (item.file !== undefined && !SAFE_NAME.test(item.file)) return `prepared file ${JSON.stringify(item.file)} must be a plain name inside files/`;
+    if (!item || typeof item.label !== 'string') return 'every prepared item needs a label';
+    if (!isHttp(item.url)) return `prepared "${item.label}": url must start with http:// or https://`;
+    if (item.file === undefined) continue;
+    if (typeof item.file !== 'string' || !SAFE_NAME.test(item.file)) return `prepared file ${JSON.stringify(item.file)} must be a plain name inside files/`;
+    if (!fs.existsSync(path.join(runDir, 'files', item.file))) return `prepared file ${item.file} is missing from files/`;
   }
 }
 const problem = invalid(steps);
@@ -61,7 +67,7 @@ const TYPES = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
 };
-let port;
+let port, finished = false;
 
 function send(res, code, body = '', type = 'text/plain; charset=utf-8') {
   res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
@@ -76,7 +82,7 @@ function serveFile(res, file) {
       'Content-Length': st.size,
       'Cache-Control': 'no-store',
     });
-    fs.createReadStream(file).pipe(res);
+    pipeline(fs.createReadStream(file), res).catch(() => res.destroy()); // an unreadable file must not take the server down
   });
 }
 
@@ -97,7 +103,7 @@ async function handle(req, res) {
     return send(res, 400, 'bad path');
   }
   const media = p.startsWith('/media/') ? p.slice(7) : null;
-  const prepared = p.startsWith('/files/') ? p.slice(7) : null; // files Claude prepared for the steps, read-only
+  const prepared = p.startsWith('/files/') ? p.slice(7) : null; // files prepared for the steps, read-only
   if ((media ?? prepared) !== null && !SAFE_NAME.test(media ?? prepared)) return send(res, 400, 'bad name');
 
   if (req.method === 'GET') {
@@ -120,6 +126,7 @@ async function handle(req, res) {
   if (req.method !== 'PUT') return send(res, 404, 'not found');
 
   if (p === '/results.json') {
+    if (finished) return send(res, 409, 'run finished'); // a save still in flight must not overwrite the finished results
     let data;
     try {
       data = JSON.parse(await readBody(req));
@@ -130,6 +137,7 @@ async function handle(req, res) {
     fs.writeFileSync(file + '.tmp', JSON.stringify(data, null, 2));
     fs.renameSync(file + '.tmp', file);
     if (data.finished === true) {
+      finished = true;
       res.on('finish', () => {
         console.log('testdrive: finished ' + file);
         process.exit(0);
@@ -197,7 +205,10 @@ function preferredPort(name) {
 }
 
 const server = http.createServer((req, res) =>
-  handle(req, res).catch((e) => send(res, 500, String(e && e.message))),
+  handle(req, res).catch((e) => {
+    console.error('testdrive: request failed: ' + (e && e.message)); // e.g. a full disk: the session should see why saves fail
+    send(res, 500, String(e && e.message));
+  }),
 );
 
 function listen(p, triesLeft) {

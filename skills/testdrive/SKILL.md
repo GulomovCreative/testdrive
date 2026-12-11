@@ -11,7 +11,7 @@ Arguments: `$ARGUMENTS`
 
 The first word picks the mode: `resume` → [Resume](#resume), `collect` → [Collect](#collect), anything else → [New run](#new-run), where the whole text (if any) narrows what to test.
 
-Runs live in `.testdrive/` at the project root (the git root, or the session's working directory outside git). The server writes `.testdrive/.gitignore` itself, so runs never reach git.
+Runs live in `.testdrive/` at the project root (the git root, or the session's working directory outside git). The server writes `.testdrive/.gitignore` when it starts (not with `--check`), so runs never reach git.
 
 Before starting a server, run `node --version`. If Node is missing, tell the user that testdrive needs Node.js (any LTS) and stop.
 
@@ -23,7 +23,9 @@ The person only checks. Everything a machine can do before the check — startin
 
 2. **Bring up what the steps need.** Do this yourself, in this session: processes started by a helper die with it.
    - Find how the project runs: `CLAUDE.md`, `README`, `Makefile`, `package.json` scripts, compose files, `scripts/`. Prefer the project's own stand or dev command.
-   - For each address the steps need (web, API, a second app): if it already answers (`curl -s -o /dev/null -w '%{http_code}' <url>`), reuse it. Otherwise start it with the Bash tool and `run_in_background: true`, then wait until it answers with one command, for example `for i in $(seq 60); do curl -s -o /dev/null <url> && break; node -e "setTimeout(()=>{},2000)"; done`.
+   - For each address the steps need (web, API, a second app): if it already answers (`curl -s -o /dev/null -w '%{http_code}' <url>`), reuse it. Otherwise start it with the Bash tool and `run_in_background: true`, then wait for it in one Bash call with `timeout: 180000`:
+     `for i in $(seq 60); do curl -s -m 2 -o /dev/null <url> && break; node -e "setTimeout(()=>{},2000)"; done; curl -s -m 5 -o /dev/null -w '%{http_code}' <url>`
+     The last number is what counts: `000` means it never answered. Then show the last lines of its output, tell the user what failed and stop: never write steps against an address that does not answer.
    - Remember each address and login: they go into `prepared`.
    - Only what you cannot start (a physical device, secrets you do not have, a paid outside service) becomes a step, and the step says why.
 
@@ -35,6 +37,8 @@ The person only checks. Everything a machine can do before the check — startin
 
    The helper prepares the data and files, writes `steps.json`, checks it and returns a short report. Without an Agent tool, follow `${CLAUDE_SKILL_DIR}/steps-guide.md` yourself.
 
+   When it returns, check the result yourself: `node "${CLAUDE_SKILL_DIR}/server.js" "<absolute run dir>" --check`. If that fails or the report starts with `testdrive: failed`, give the helper the error once more; if it still fails, show the error and stop.
+
 4. **Start the testdrive server** with the Bash tool and `run_in_background: true`:
    `node "${CLAUDE_SKILL_DIR}/server.js" "<absolute run dir>"` (keep both quotes: either path may contain spaces)
    It prints `testdrive: http://127.0.0.1:<port>/` and opens the page in the browser in the background. Read the task output until that line appears, then stop reading it.
@@ -42,9 +46,10 @@ The person only checks. Everything a machine can do before the check — startin
 5. **Tell the user in one or two lines:** the URL, how many scenarios and steps, what you prepared (stand address, data), and that results will come back here by themselves when they press Finish. Then end your turn. Do not poll, sleep or read the output again.
 
 6. **When a background command ends:**
-   - the testdrive server, exit code 0 and `testdrive: finished <path>`: put back what `restore` in `steps.json` lists, then write the [Summary](#summary). Leave the stand running so fixes can be checked on it, and say how to stop it;
-   - a stand or app process you started: the run is not over. Tell the user it stopped, show the last lines of its output, start it again and keep waiting;
-   - the testdrive server with any other exit: show its output and suggest `/testdrive resume`.
+   - the testdrive server, exit code 0 and `testdrive: finished <path>`: put back what `restore` in `steps.json` lists, then create an empty `restored` file in the run folder, then write the [Summary](#summary). Leave the stand running so fixes can be checked on it, and say how to stop it;
+   - a stand or app process you started: the run is not over. Tell the user it stopped and show the last lines of its output. Start it again once and keep waiting; if it stops a second time, say the run goes on without it and do not restart it again;
+   - the testdrive server before it printed its URL: it did not start. Show its output, fix the cause (a bad `steps.json`, no free port) and start it again;
+   - the testdrive server with any other exit: show its output and suggest `/testdrive resume`. Nothing from `restore` has been put back yet.
 
 ## Formats
 
@@ -76,9 +81,11 @@ Read `steps.json` and `results.json` of the run. Open every image attached to `f
 
 If `results.json` is missing, nothing has been marked yet: say so. If `finished` is not `true`, say the run was not finished and the summary covers what has been marked so far.
 
+If `steps.json` has `restore` items and the run folder has no `restored` file, end with those items and ask whether to put them back now (then create `restored`).
+
 ## Resume
 
-Run folder: the one named in the arguments, otherwise the latest folder in `.testdrive/` (by name) whose `results.json` is missing or has `finished` other than `true`. None: say so and suggest a new run. Check that the addresses in its `prepared` still answer and bring up whatever is down, as in New run step 2. Then start the server on it as in step 4 and continue from step 5. The page restores everything marked so far.
+Run folder: the one named in the arguments, otherwise the latest folder in `.testdrive/` (by name) that has `steps.json` and whose `results.json` is missing or has `finished` other than `true`. None: say so and suggest a new run. Check that the addresses in its `prepared` still answer and bring up whatever is down, as in New run step 2. Then start the server on it as in step 4 and continue from step 5. The page restores everything marked so far.
 
 ## Collect
 

@@ -19,14 +19,21 @@ function makeRun(steps = STEPS) {
 const children = new Set();
 process.on('exit', () => children.forEach((c) => c.kill())); // a test that fails early must not leave a server running
 
-function run(dir) {
-  const child = spawn(process.execPath, [SERVER, dir, '--no-open']);
+function run(dir, ...flags) {
+  const child = spawn(process.execPath, [SERVER, dir, '--no-open', ...flags]);
   children.add(child);
   let out = '';
   const exited = new Promise((resolve) => child.on('exit', (code) => resolve(code)));
   child.stdout.on('data', (d) => (out += d));
   child.stderr.on('data', (d) => (out += d));
   return { child, exited, output: () => out };
+}
+
+// Rejected cleanly: exit 1 with one `testdrive:` line about `what`, and no stack trace.
+async function rejected(r, what) {
+  assert.equal(await exitedWithin(r), 1, r.output());
+  assert.match(r.output(), new RegExp('^testdrive: .*' + what, 'm'));
+  assert.doesNotMatch(r.output(), /\n\s+at /, 'stack trace instead of a message');
 }
 
 const exitedWithin = (r, ms = 3000) => Promise.race([r.exited, new Promise((res) => setTimeout(() => (r.child.kill(), res('still running')), ms))]);
@@ -129,8 +136,10 @@ test('fails on missing steps.json', async () => {
 });
 
 test('fails on invalid steps.json', async () => {
-  const r = run(makeRun('{"scenarios": []}'));
-  assert.equal(await r.exited, 1);
+  await rejected(run(makeRun('{"scenarios": []}')), 'no scenarios');
+  await rejected(run(makeRun('{"scenarios": [null]}')), 'scenario 1');
+  await rejected(run(makeRun('{"scenarios": [{"title": "a", "steps": [null]}]}')), 'step');
+  await rejected(run(makeRun('null')), 'object');
 });
 
 test('same port for same run', async () => {
@@ -166,8 +175,12 @@ test('rejects duplicate step ids', async () => {
 });
 
 test('rejects bad step id', async () => {
-  const r = run(makeRun({ title: 't', scenarios: [{ id: 's1', title: 'A', steps: [{ id: 's 1', do: 'x', expect: 'y' }] }] }));
-  assert.equal(await exitedWithin(r), 1);
+  await rejected(run(makeRun({ title: 't', scenarios: [{ id: 's1', title: 'A', steps: [{ id: 's 1', do: 'x', expect: 'y' }] }] })), 'bad step id');
+});
+
+test('rejects a step url that is not http(s)', async () => {
+  const step = { id: 's1-1', do: 'x', expect: 'y', url: 'javascript:alert(1)' };
+  await rejected(run(makeRun({ title: 't', scenarios: [{ id: 's1', title: 'A', steps: [step] }] })), 'url');
 });
 
 test('rejects foreign Host (DNS rebinding)', async (t) => {
@@ -204,22 +217,59 @@ test('serves prepared files from files/', async (t) => {
   const r = await fetch(s.url + 'files/bad-rows.xlsx');
   assert.equal(r.status, 200);
   assert.equal(await r.text(), 'xlsx-bytes');
-  assert.notEqual((await fetch(s.url + 'files/..%2Fsteps.json')).status, 200);
-});
-
-test('rejects prepared entry without label or with a bad file name', async () => {
-  for (const prepared of [[{ text: 'no label' }], [{ label: 'x', file: '../steps.json' }], { label: 'not an array' }]) {
-    const r = run(makeRun({ ...STEPS, prepared }));
-    assert.equal(await exitedWithin(r), 1, JSON.stringify(prepared));
+  for (const p of ['files/..%2Fsteps.json', 'files/%2e%2e%2fsteps.json', 'files/.env', 'files/a%2Fb']) {
+    assert.equal((await fetch(s.url + p)).status, 400, p);
   }
+  assert.equal((await fetch(s.url + 'files/nope.csv')).status, 404);
+  // read-only: the page must not overwrite what was prepared
+  assert.equal((await put(s, 'files/bad-rows.xlsx', 'evil')).status, 404);
+  assert.equal(fs.readFileSync(path.join(dir, 'files', 'bad-rows.xlsx'), 'utf8'), 'xlsx-bytes');
 });
 
-test('--check validates steps.json and exits without serving', async () => {
-  const ok = spawn(process.execPath, [SERVER, makeRun(), '--check', '--no-open']);
-  let out = '';
-  ok.stdout.on('data', (d) => (out += d));
-  assert.equal(await new Promise((r) => ok.on('exit', r)), 0);
-  assert.match(out, /testdrive: ok, 1 scenarios, 1 steps/);
-  const bad = spawn(process.execPath, [SERVER, makeRun({ scenarios: [] }), '--check', '--no-open']);
-  assert.equal(await new Promise((r) => bad.on('exit', r)), 1);
+test('survives a file it cannot read', async (t) => {
+  const dir = makeRun({ ...STEPS, prepared: [{ label: 'Locked', file: 'locked.csv' }] });
+  fs.mkdirSync(path.join(dir, 'files'));
+  fs.writeFileSync(path.join(dir, 'files', 'locked.csv'), 'x');
+  fs.chmodSync(path.join(dir, 'files', 'locked.csv'), 0o000);
+  const s = await startServer(dir);
+  t.after(() => s.child.kill());
+  await fetch(s.url + 'files/locked.csv').then((r) => r.text()).catch(() => {});
+  assert.equal((await fetch(s.url + 'steps.json')).status, 200);
+});
+
+test('rejects bad prepared entries with a message', async () => {
+  const cases = [
+    [[{ text: 'no label' }], 'label'],
+    [[null], 'label'],
+    [{ label: 'not an array' }, 'array'],
+    [[{ label: 'x', file: '../steps.json' }], 'plain name'],
+    [[{ label: 'x', file: 123 }], 'plain name'],
+    [[{ label: 'x', file: 'missing.csv' }], 'missing'],
+    [[{ label: 'x', url: 'file:///etc/passwd' }], 'url'],
+  ];
+  for (const [prepared, what] of cases) await rejected(run(makeRun({ ...STEPS, prepared })), what);
+});
+
+test('--check validates steps.json and exits without serving or writing', async () => {
+  const dir = makeRun();
+  const ok = run(dir, '--check');
+  assert.equal(await exitedWithin(ok), 0);
+  assert.match(ok.output(), /testdrive: ok, 1 scenarios, 1 steps/);
+  assert.equal(fs.existsSync(path.join(dir, '..', '.gitignore')), false, '--check must not write');
+  await rejected(run(makeRun({ scenarios: [] }), '--check'), 'no scenarios');
+});
+
+test('the shipped fixture passes --check', async () => {
+  const r = run(path.join(__dirname, 'fixture'), '--check');
+  assert.equal(await exitedWithin(r), 0, r.output());
+  assert.match(r.output(), /testdrive: ok, 3 scenarios, 7 steps/);
+});
+
+test('ignores saves that arrive after finish', async () => {
+  const dir = makeRun();
+  const s = await startServer(dir);
+  const late = JSON.stringify({ finished: false, steps: { 's1-1': { status: 'fail' } } });
+  await Promise.all([put(s, 'results.json', JSON.stringify({ finished: true, steps: {} })), put(s, 'results.json', late).catch(() => {})]);
+  await s.exited;
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'results.json'), 'utf8')).finished, true);
 });

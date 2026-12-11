@@ -41,8 +41,8 @@ Runs are stored in the project under test:
 .testdrive/
   .gitignore              keeps runs out of git
   2026-12-11-1430-email-sign-in/
-    steps.json            steps written by Claude
-    files/                files prepared for the steps (uploads)
+    steps.json            the steps and what was prepared for them
+    files/                files the steps upload, offered for download on the page
     results.json          your statuses and comments (saved as you go)
     media/                screenshots and videos
 ```
@@ -51,7 +51,7 @@ Runs are stored in the project under test:
 
 - Keys: `j`/`k` or arrows move between steps, `1` works, `2` works with issues, `3` broken, `s` skip, `c` comment, `o` open the step's link, `Esc` leaves a text field, `Ctrl+Enter` in a comment goes to the next step. Pressing the current status again clears it.
 - Attach files with the button, by dropping them on a step, or by pasting from the clipboard.
-- Everything is saved to the run folder as you go and to the browser's storage, so a reload loses nothing. If the session was closed, run `/testdrive resume` and keep going.
+- Everything is saved to the run folder as you go and to the browser's storage, so a reload loses nothing except a file that is still uploading. If the session was closed, run `/testdrive resume` and keep going.
 - Light and dark themes follow the system, and the interface follows the browser's language (Russian or English); both can be switched in the bottom bar and are remembered.
 - Finish refuses while files are still uploading, so an upload is never cut off.
 

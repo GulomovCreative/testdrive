@@ -42,13 +42,6 @@ claude plugin marketplace add GulomovCreative/testdrive
 claude plugin install testdrive@testdrive
 ```
 
-Or try it for one session without installing:
-
-```sh
-git clone https://github.com/GulomovCreative/testdrive
-claude --plugin-dir ./testdrive
-```
-
 ### Requirements
 
 - Claude Code

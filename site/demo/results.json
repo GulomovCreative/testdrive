@@ -1,0 +1,14 @@
+{
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "steps": {
+    "s1-1": {
+      "status": "pass"
+    },
+    "s1-2": {
+      "status": "pass"
+    },
+    "s2-1": {
+      "status": "pass"
+    }
+  }
+}

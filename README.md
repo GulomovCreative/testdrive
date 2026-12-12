@@ -14,6 +14,8 @@ A Claude Code plugin that turns the feature from your session into a checklist p
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)](https://code.claude.com/docs/en/plugins)
 ![Dependencies: none](https://img.shields.io/badge/dependencies-none-2f9e44)
 
+**[Website](https://gulomovcreative.github.io/testdrive/) · [Try the live demo](https://gulomovcreative.github.io/testdrive/demo/)**
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png">
   <img src="docs/images/hero-light.png" alt="A testdrive run: a step marked With issues, with a comment and an attached screenshot">

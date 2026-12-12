@@ -50,14 +50,16 @@ Path: `<run folder>/steps.json`.
 }
 ```
 
-- `prepared` is shown above the steps: every address, login, record and file you prepared, one line each. `url` adds an Open button, `file` (a name inside `files/`) a Download button; if both are set, only Open is shown. Text in `backticks` is shown as code and copied on click.
+- `prepared` is shown above the steps: every address, login, record and file you prepared, one line each. `url` adds an Open button, `file` (a name inside `files/`) a Download button; if both are set, only Open is shown.
 - `restore` and `cleanup` are not shown on the page. After Finish, `restore` is put back; `cleanup` is offered to the user.
+- In `do`, `expect` and `prepared`, text in `backticks` is shown as code and copied on click; keep each one within a line.
 - Every step needs `do` and `expect` text, every `prepared` item a `label`. Ids: unique, letters, digits and `-` only. `url` only for `http` and `https` addresses.
 
 Rules for steps:
 
 - A scenario is one user journey from start to result. Edge cases (empty fields, wrong input, network errors, double clicks, permissions, long text, empty lists, narrow screens) go in as their own scenarios or steps wherever the feature touches them.
 - A step is one action and one checkable result. `expect` names at most three things to look at, all in one place; more things or several places (three different forms) are several steps. A person must be able to tell at a glance whether it matches.
+- Several values to compare in one place (fields, rows, labels) go in `expect` as a list, one per line starting with `- `, after a short lead-in line: `` "Rows in file order:\n- `Name: Ann`\n- `Total: 1234.50`" ``. Such a list counts as one thing to look at. Never run the values together with commas. Lines are separated by `\n` in the JSON string; only `expect` shows lines and lists, `do` and `prepared` are one line each.
 - Every `expect` follows from code you read. The change is described by its intent; behaviour around it (defaults, what is preselected, existing labels) you check in the code before stating it, or leave out.
 - Never a step for starting, installing, finding login details, creating data, or putting things back: that is done and listed in `prepared`, or goes into `restore` or `cleanup`.
 - Name the prepared data in the step ("add `Ibuprofen 200 mg` to the cart"), so the person never has to invent or look for it.

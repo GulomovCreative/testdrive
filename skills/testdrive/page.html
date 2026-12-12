@@ -210,9 +210,32 @@ textarea:focus-visible { border-color: var(--muted-foreground); box-shadow: 0 1p
 .thumb { position: relative; }
 .thumb img, .thumb video { display: block; height: 5.5rem; max-width: 12rem; object-fit: cover; border-radius: var(--radius);
   border: 1px solid var(--border); background: var(--muted); }
-.thumb button { position: absolute; top: -.5rem; right: -.5rem; width: 1.5rem; height: 1.5rem; padding: 0; display: grid; place-items: center;
+.thumb-open { position: relative; display: block; padding: 0; border: 0; background: none; border-radius: var(--radius); cursor: zoom-in; }
+.thumb-open::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius); background: rgb(0 0 0 / 0); transition: background .15s; }
+.thumb-open:hover::after, .thumb-open:focus-visible::after { background: rgb(0 0 0 / .4); }
+.thumb-open svg.i { position: absolute; inset: 0; z-index: 1; margin: auto; width: 1.75rem; height: 1.75rem; color: #fff;
+  stroke-width: 1.5; filter: drop-shadow(0 1px 3px rgb(0 0 0 / .6)); pointer-events: none; transition: opacity .15s; }
+.thumb-open svg.play { fill: currentColor; }
+.thumb-open svg.expand { width: 1.375rem; height: 1.375rem; stroke-width: 2; opacity: 0; }
+.thumb-open:hover svg.expand, .thumb-open:focus-visible svg.expand { opacity: 1; }
+.thumb .remove { position: absolute; top: -.5rem; right: -.5rem; width: 1.5rem; height: 1.5rem; padding: 0; display: grid; place-items: center;
   border-radius: 50%; border: 1px solid var(--input); background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px 0 rgb(0 0 0 / .08); }
-.thumb button svg.i { width: .75rem; height: .75rem; }
+.thumb .remove svg.i { width: .75rem; height: .75rem; }
+.viewer { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  background: rgb(0 0 0 / .92); color: #fff; overscroll-behavior: contain; }
+.viewer[open] { display: grid; grid-template: auto minmax(0, 1fr) / 4rem minmax(0, 1fr) 4rem; }
+.viewer::backdrop { background: none; }
+.viewer-bar { grid-area: 1 / 1 / 2 / 4; display: flex; align-items: center; gap: 1rem; padding: .75rem 1rem; font-size: .875rem; color: rgb(255 255 255 / .75); }
+.viewer-bar .viewer-btn { margin-left: auto; }
+.viewer-stage { grid-area: 2 / 2; display: grid; place-items: center; padding-bottom: 1rem; min-height: 0; }
+.viewer-stage img, .viewer-stage video { max-width: 100%; max-height: calc(100vh - 5rem); object-fit: contain; }
+.viewer-btn { width: 2.5rem; height: 2.5rem; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
+  background: rgb(255 255 255 / .1); color: #fff; }
+.viewer-btn:hover { background: rgb(255 255 255 / .2); }
+.viewer-btn[hidden] { display: none; }
+.viewer-nav { grid-row: 2; align-self: center; justify-self: center; }
+.viewer-nav.next { grid-column: 3; }
+@media (max-width: 40rem) { .viewer[open] { grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; } }
 .step.drop { outline: 2px dashed var(--muted-foreground); outline-offset: -4px; }
 
 /* Sticky, not fixed: the bar keeps its own place at the end, so the page always scrolls to the bottom. */
@@ -310,6 +333,10 @@ body.finished .top-progress, body.finished #finish { display: none; }
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9z"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
 </svg>
@@ -346,6 +373,12 @@ body.finished .top-progress, body.finished #finish { display: none; }
     <div class="strip" id="done-strip"></div>
   </div>
 </section>
+<dialog class="viewer" id="viewer">
+  <div class="viewer-bar"><span class="tabular" id="viewer-caption"></span><button class="viewer-btn" id="viewer-close" type="button"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <button class="viewer-btn viewer-nav prev" id="viewer-prev" type="button"><svg class="i"><use href="#i-left"/></svg></button>
+  <div class="viewer-stage" id="viewer-stage"></div>
+  <button class="viewer-btn viewer-nav next" id="viewer-next" type="button"><svg class="i"><use href="#i-right"/></svg></button>
+</dialog>
 <section class="toasts" id="toasts" aria-live="polite"></section>
 <script>
 'use strict';
@@ -355,7 +388,7 @@ const STRINGS = {
     tag: { pass: 'Работает', issue: 'Замечания', fail: 'Не работает', skip: 'Пропущен' },
     count: { pass: 'работает', issue: 'с замечаниями', fail: 'не работает', skip: 'пропущено', none: 'не проверено' },
     before: 'Было', notes: 'Общие заметки', notesHint: 'Всё, что не про отдельный шаг: общее впечатление, идеи, что ещё проверить', expect: 'Ожидается', open: 'Открыть', download: 'Скачать', prepared: 'Подготовлено', comment: 'Что вы увидели? Ctrl+Enter, чтобы перейти к следующему шагу',
-    attach: 'Прикрепить файл', attachHint: 'Или перетащите сюда, или вставьте из буфера', remove: 'Убрать файл',
+    attach: 'Прикрепить файл', attachHint: 'Или перетащите сюда, или вставьте из буфера', remove: 'Убрать файл', view: 'Открыть на весь экран', step: 'Шаг', prevMedia: 'Предыдущий файл', nextMedia: 'Следующий файл',
     finish: 'Завершить', confirm: (n) => `Без статуса: ${n}. Нажмите ещё раз`, toDark: 'Тёмная тема', toLight: 'Светлая тема',
     offline: 'Сервер недоступен. Изменения сохраняются в браузере, файлы не загружаются. Запустите /testdrive resume в сессии.',
     foreign: 'Эта вкладка от другого прогона, изменения здесь не сохраняются.',
@@ -370,7 +403,7 @@ const STRINGS = {
     tag: { pass: 'Works', issue: 'Issues', fail: 'Broken', skip: 'Skipped' },
     count: { pass: 'working', issue: 'with issues', fail: 'broken', skip: 'skipped', none: 'not checked' },
     before: 'Before', notes: 'General notes', notesHint: 'Anything that is not about a single step: overall impression, ideas, what else to check', expect: 'Expected', open: 'Open', download: 'Download', prepared: 'Prepared', comment: 'What did you see? Ctrl+Enter moves to the next step',
-    attach: 'Attach a file', attachHint: 'Or drop it here, or paste from the clipboard', remove: 'Remove file',
+    attach: 'Attach a file', attachHint: 'Or drop it here, or paste from the clipboard', remove: 'Remove file', view: 'Open full screen', step: 'Step', prevMedia: 'Previous file', nextMedia: 'Next file',
     finish: 'Finish', confirm: (n) => `${n} without status. Press again`, toDark: 'Dark theme', toLight: 'Light theme',
     offline: 'Server is unreachable. Changes are kept in the browser, files are not uploaded. Run /testdrive resume in the session.',
     foreign: 'This tab belongs to another run, changes here are not saved.',
@@ -597,7 +630,7 @@ function paintStep(id) {
   e.tag.textContent = s === 'issue' || s === 'fail' ? T.tag[s] : '';
   for (const k of STATUSES) e.buttons[k].setAttribute('aria-pressed', String(k === s));
   e.media.replaceChildren(...(results.steps[id]?.media || []).map((p) =>
-    el('div', { class: 'thumb' }, preview(p), el('button', { type: 'button', title: T.remove, 'aria-label': T.remove,
+    el('div', { class: 'thumb' }, preview(p), el('button', { class: 'remove', type: 'button', title: T.remove, 'aria-label': T.remove,
       onclick: () => {
         entry(id).media = entry(id).media.filter((m) => m !== p);
         paintStep(id);
@@ -605,8 +638,30 @@ function paintStep(id) {
       } }, icon('x')))));
 }
 
-const preview = (p) => /\.(webm|mp4|mov|mkv|ogv)$/i.test(p)
-  ? el('video', { src: p, controls: true, preload: 'metadata' }) : el('img', { src: p, alt: p });
+const isVideo = (p) => /\.(webm|mp4|mov|mkv|ogv)$/i.test(p);
+const preview = (p) => el('button', { class: 'thumb-open', type: 'button', title: T.view, 'aria-label': T.view, 'data-src': p,
+  onclick: (e) => openViewer(e.currentTarget) },
+  isVideo(p) ? el('video', { src: p, preload: 'metadata', muted: true }) : el('img', { src: p, alt: p }), thumbIcon(isVideo(p) ? 'play' : 'expand'));
+const thumbIcon = (name) => { const i = icon(name); i.classList.add(name); return i; };
+
+// Full-screen viewer: pages through every attachment on the page in page order, this run's and last run's (recheck), wrapping at both ends.
+// An upload that finishes meanwhile repaints the thumbs, so the shown one is found again by its file.
+let viewing = null;
+const liveThumbs = () => [...document.querySelectorAll('.thumb-open')];
+function openViewer(thumb) {
+  showMedia(thumb);
+  $('viewer').showModal();
+}
+function showMedia(from, by = 0) {
+  const gallery = liveThumbs();
+  if (by && gallery.length < 2) return; // nothing to page to; would restart a playing video
+  const at = (Math.max(0, gallery.findIndex((t) => t.dataset.src === from.dataset.src)) + by + gallery.length) % gallery.length;
+  const thumb = (viewing = gallery[at]), p = thumb.dataset.src, step = els[thumb.closest('.step')?.id.slice('step-'.length)];
+  $('viewer-stage').replaceChildren(isVideo(p) ? el('video', { src: p, controls: true, autoplay: true }) : el('img', { src: p, alt: p }));
+  $('viewer-caption').textContent = [gallery.length > 1 ? `${at + 1} / ${gallery.length}` : null,
+    step ? `${T.step} ${step.index}` : null, thumb.closest('.previous') ? T.before : null].filter(Boolean).join(' · ');
+  $('viewer-prev').hidden = $('viewer-next').hidden = gallery.length < 2;
+}
 
 function paintHeader() {
   const cells = $('top-strip').children;
@@ -770,7 +825,7 @@ function toggleTheme() {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (!activeId || document.body.classList.contains('finished')) return;
+  if (!activeId || document.body.classList.contains('finished') || $('viewer').open) return;
   const inField = e.target.matches('textarea, input');
   if (inField) {
     if (e.key === 'Escape') e.target.blur();
@@ -819,6 +874,19 @@ const findStep = (id) => steps.scenarios.flatMap((s) => s.steps).find((s) => s.i
   addEventListener('resize', fitKeys);
   $('finish').addEventListener('click', finish);
   $('theme').addEventListener('click', toggleTheme);
+  const viewer = $('viewer');
+  for (const [id, label, step] of [['viewer-close', T.close], ['viewer-prev', T.prevMedia, -1], ['viewer-next', T.nextMedia, 1]]) {
+    Object.assign($(id), { title: label, ariaLabel: label, onclick: () => (step ? showMedia(viewing, step) : viewer.close()) });
+  }
+  viewer.addEventListener('click', (e) => { if (e.target === viewer || e.target.matches('.viewer-stage, .viewer-bar')) viewer.close(); });
+  viewer.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'VIDEO') return; // arrows seek a focused video
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); showMedia(viewing, e.key === 'ArrowLeft' ? -1 : 1); }
+  });
+  viewer.addEventListener('close', () => {
+    $('viewer-stage').replaceChildren(); // stops a playing video
+    liveThumbs().find((t) => t.dataset.src === viewing.dataset.src)?.focus(); // the opener may have been repainted away
+  });
   if (localNewer) flush(); // edits made while the server was down
 })();
 </script>

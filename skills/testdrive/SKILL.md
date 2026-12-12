@@ -2,6 +2,7 @@
 name: testdrive
 description: Manual end-to-end check of the feature built in this session. Prepares the stand and test data, writes test steps grouped by scenario (edge cases included), opens a local page where the user marks each step as working, working with issues or broken, comments and attaches screenshots and videos, then brings the results back into this session. Use when the user wants to test, try out or verify a feature by hand.
 argument-hint: "[focus] | recheck [run] | resume [run] | collect [run]"
+allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/server.js":*), Bash(node --version)
 ---
 
 # testdrive

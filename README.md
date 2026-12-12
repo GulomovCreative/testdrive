@@ -47,7 +47,6 @@ claude plugin install testdrive@testdrive
 - Claude Code
 - Node.js, any LTS. Nothing is installed from npm.
 - A browser. The page is plain HTML served locally.
-- On the first run Claude Code asks before starting the page's local server (`node …/server.js`). Allow it for the project and it won't ask again.
 - Linux, macOS or Windows. On Windows and on Linux desktops other than Hyprland, the browser may jump to the front when the page opens.
 
 ## Usage

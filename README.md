@@ -16,22 +16,22 @@ A Claude Code plugin that turns the feature from your session into a checklist p
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png">
-  <img src="docs/images/hero-light.png" alt="A testdrive run: a step marked “With issues”, with a comment and an attached screenshot">
+  <img src="docs/images/hero-light.png" alt="A testdrive run: a step marked With issues, with a comment and an attached screenshot">
 </picture>
 
 </div>
 
 ## Why
 
-Tests pass, the diff looks right, and the feature still breaks the moment a person clicks through it. Checking by hand is where those bugs show up, but writing the steps, setting up data and then telling the agent what went wrong is tedious. testdrive does all of that except the clicking.
+Some bugs only show up when a person clicks through the feature, after the tests have passed and the diff looks fine. Finding them by hand means writing steps, setting up test data and then describing to the agent what went wrong. testdrive writes the steps, prepares the data and hands your findings to Claude, so you only do the clicking.
 
 ## How it works
 
-1. **Run `/testdrive`** in the session where you built the feature.
-2. **Claude prepares the run.** It reads the session and the diff, brings up the stand, creates test users and files, and writes steps grouped by scenario, edge cases included.
-3. **A page opens in your browser.** You go through the steps and mark each one as **Works**, **With issues** or **Broken**. You can add comments, screenshots and videos as you go.
-4. **Press Finish.** The results come back into the same session. Claude looks at your screenshots, sums up what failed and proposes fixes.
-5. **Fix, then run `/testdrive recheck`.** It repeats only the steps that failed, with what you saw last time next to each.
+1. Run `/testdrive` in the session where you built the feature.
+2. Claude reads the session and the diff, brings up the stand, creates test users and files, and writes steps grouped by scenario, edge cases included.
+3. A page opens in your browser. You go through the steps and mark each one as Works, With issues or Broken, adding comments, screenshots and videos where they help.
+4. You press Finish, and the results come back into the same session. Claude looks at your screenshots, sums up what failed and proposes fixes.
+5. After the fixes, `/testdrive recheck` repeats only the steps that failed, with what you saw last time next to each.
 
 Drafts and data commands run in a helper agent, so your session stays readable.
 
@@ -75,11 +75,11 @@ The command's full name is `/testdrive:testdrive`; typing `/testdrive` finds it.
   <img src="docs/images/top-light.png" alt="The top of a run: title, status counts, prepared logins and files, and the first scenarios">
 </picture>
 
-- **Prepared** lists what Claude set up: addresses, logins and files to download. The steps themselves are only about checking.
-- **Keyboard first.** `j`/`k` or `↑`/`↓` move between steps. `1` marks works, `2` with issues, `3` broken and `s` skip. `c` opens the comment, `o` opens the step's link, `Esc` leaves a text field and `Ctrl+Enter` in a comment goes to the next step. Pressing the current status again clears it. The keys also work on non-Latin layouts.
-- **Attachments.** Use the button, drop files on a step, or paste from the clipboard. Click a screenshot or video to open it full screen. `←`/`→` page through every attachment, last time's included, and `Esc` closes the viewer.
-- **Nothing gets lost.** Everything is saved to the run folder as you go and to the browser's storage, so a reload loses nothing except a file still uploading. If the session was closed, run `/testdrive resume` and keep going. Finish waits for uploads to complete.
-- **Light and dark themes** follow the system. The interface follows the browser's language (English or Russian). Both can be switched in the bottom bar and are remembered.
+- The Prepared block lists what Claude set up: addresses, logins and files to download. The steps themselves are only about checking.
+- `j`/`k` or `↑`/`↓` move between steps. `1` marks works, `2` with issues, `3` broken and `s` skip. `c` opens the comment, `o` opens the step's link, `Esc` leaves a text field and `Ctrl+Enter` in a comment goes to the next step. Pressing the current status again clears it. The keys also work on non-Latin layouts.
+- To attach a file, use the button, drop it on a step or paste it from the clipboard. Click a screenshot or video to open it full screen. `←`/`→` page through every attachment, last time's included, and `Esc` closes the viewer.
+- Everything is saved to the run folder as you go and to the browser's storage, so a reload loses nothing except a file still uploading. If the session was closed, run `/testdrive resume` and keep going. Finish waits for uploads to complete.
+- Light and dark themes follow the system. The interface follows the browser's language (English or Russian). Both can be switched in the bottom bar and are remembered.
 
 ## Where runs live
 

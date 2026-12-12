@@ -1,28 +1,60 @@
+<div align="center">
+
+<img src=".claude-plugin/icon.png" width="88" alt="">
+
 # testdrive
 
-A Claude Code plugin for manual end-to-end checks of the feature you just built.
+**Hand-test what you just built. The results land back in the session.**
 
-Run `/testdrive` in the session where you built the feature. Claude reads the session and the diff, brings up the stand, prepares the test data and files the steps need, writes test steps grouped by scenario (edge cases included) and opens a local page in your browser. The page lists what was prepared (addresses, logins, downloadable files), so the steps are only about checking. Drafts and data commands run in a helper agent, so the session stays readable. You go through the steps, mark each one as **Works**, **Works with issues** or **Broken** (or skip it), add comments, screenshots and videos, and leave general notes at the end. Press **Finish**, and the results come back into the same session: Claude looks at the screenshots, sums up what failed and proposes fixes.
+A Claude Code plugin that turns the feature from your session into a checklist page, lets you click through it, and hands what you found straight back to Claude.
 
-## Requirements
+[![Tests](https://github.com/GulomovCreative/testdrive/actions/workflows/test.yml/badge.svg)](https://github.com/GulomovCreative/testdrive/actions/workflows/test.yml)
+[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FGulomovCreative%2Ftestdrive%2Fmain%2F.claude-plugin%2Fplugin.json&query=%24.version&label=version&color=0b7285)](https://github.com/GulomovCreative/testdrive/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)](https://code.claude.com/docs/en/plugins)
+![Dependencies: none](https://img.shields.io/badge/dependencies-none-2f9e44)
 
-- Claude Code
-- Node.js (any LTS). No npm packages are installed.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png">
+  <img src="docs/images/hero-light.png" alt="A testdrive run: a step marked “With issues”, with a comment and an attached screenshot">
+</picture>
+
+</div>
+
+## Why
+
+Tests pass, the diff looks right, and the feature still breaks the moment a person clicks through it. Checking by hand is where those bugs show up, but writing the steps, setting up data and then telling the agent what went wrong is tedious. testdrive does all of that except the clicking.
+
+## How it works
+
+1. **Run `/testdrive`** in the session where you built the feature.
+2. **Claude prepares the run.** It reads the session and the diff, brings up the stand, creates test users and files, and writes steps grouped by scenario, edge cases included.
+3. **A page opens in your browser.** You go through the steps and mark each one as **Works**, **With issues** or **Broken**. You can add comments, screenshots and videos as you go.
+4. **Press Finish.** The results come back into the same session. Claude looks at your screenshots, sums up what failed and proposes fixes.
+5. **Fix, then run `/testdrive recheck`.** It repeats only the steps that failed, with what you saw last time next to each.
+
+Drafts and data commands run in a helper agent, so your session stays readable.
 
 ## Install
 
-Try it for one session:
-
 ```sh
-claude --plugin-dir /path/to/testdrive
-```
-
-Install it for good (the repository is its own marketplace):
-
-```sh
-claude plugin marketplace add /path/to/testdrive
+claude plugin marketplace add GulomovCreative/testdrive
 claude plugin install testdrive@testdrive
 ```
+
+Or try it for one session without installing:
+
+```sh
+git clone https://github.com/GulomovCreative/testdrive
+claude --plugin-dir ./testdrive
+```
+
+### Requirements
+
+- Claude Code
+- Node.js, any LTS. Nothing is installed from npm.
+- A browser. The page is plain HTML served locally.
+- Linux, macOS or Windows. On Windows and on Linux desktops other than Hyprland, the browser may jump to the front when the page opens.
 
 ## Usage
 
@@ -36,7 +68,22 @@ claude plugin install testdrive@testdrive
 
 The command's full name is `/testdrive:testdrive`; typing `/testdrive` finds it.
 
-Runs are stored in the project under test:
+## The page
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/top-dark.png">
+  <img src="docs/images/top-light.png" alt="The top of a run: title, status counts, prepared logins and files, and the first scenarios">
+</picture>
+
+- **Prepared** lists what Claude set up: addresses, logins and files to download. The steps themselves are only about checking.
+- **Keyboard first.** `j`/`k` or `↑`/`↓` move between steps. `1` marks works, `2` with issues, `3` broken and `s` skip. `c` opens the comment, `o` opens the step's link, `Esc` leaves a text field and `Ctrl+Enter` in a comment goes to the next step. Pressing the current status again clears it. The keys also work on non-Latin layouts.
+- **Attachments.** Use the button, drop files on a step, or paste from the clipboard. Click a screenshot or video to open it full screen. `←`/`→` page through every attachment, last time's included, and `Esc` closes the viewer.
+- **Nothing gets lost.** Everything is saved to the run folder as you go and to the browser's storage, so a reload loses nothing except a file still uploading. If the session was closed, run `/testdrive resume` and keep going. Finish waits for uploads to complete.
+- **Light and dark themes** follow the system. The interface follows the browser's language (English or Russian). Both can be switched in the bottom bar and are remembered.
+
+## Where runs live
+
+Runs are stored in the project under test and are kept out of git:
 
 ```
 .testdrive/
@@ -48,20 +95,15 @@ Runs are stored in the project under test:
     media/                screenshots and videos
 ```
 
-## The page
+## Privacy
 
-- Keys: `j`/`k` or `↑`/`↓` move between steps, `1` works, `2` works with issues, `3` broken, `s` skip, `c` comment, `o` open the step's link, `Esc` leaves a text field, `Ctrl+Enter` in a comment goes to the next step. Pressing the current status again clears it.
-- Attach files with the button, by dropping them on a step, or by pasting from the clipboard.
-- Click a screenshot or video to open it full screen; `←`/`→` (or the side buttons) page through every attachment on the page, last time's included (once you click a video, the arrows seek it instead), and `Esc` or a click beside it closes the viewer.
-- Everything is saved to the run folder as you go and to the browser's storage, so a reload loses nothing except a file that is still uploading. If the session was closed, run `/testdrive resume` and keep going.
-- Light and dark themes follow the system, and the interface follows the browser's language (Russian or English); both can be switched in the bottom bar and are remembered.
-- Finish refuses while files are still uploading, so an upload is never cut off.
+Everything stays on your machine. The page is served by a small Node server (`skills/testdrive/server.js`, built-in modules only) bound to `127.0.0.1`, and the plugin sends nothing anywhere. Your results reach Claude the same way the rest of your session does.
 
 ## How results get back
 
-The page is served by a small Node server (`skills/testdrive/server.js`, built-in modules only) bound to `127.0.0.1`. Claude starts it as a background command. Finish writes `results.json` and stops the server, and Claude Code wakes the session when a background command ends.
+Claude starts the server as a background command. Finish writes `results.json` and stops the server, and Claude Code wakes the session when a background command ends.
 
-The browser opens without taking focus where the system allows it: `open -g` on macOS; on Hyprland, `misc:focus_on_activate` is switched off for a moment around the open. Other Linux desktops and Windows may bring the browser to the front.
+The browser opens without taking focus where the system allows it: `open -g` on macOS; on Hyprland, `misc:focus_on_activate` is switched off for a moment around the open.
 
 ## Development
 
@@ -75,3 +117,9 @@ node --test skills/testdrive/
 mkdir -p /tmp/td/.testdrive/demo && cp -r skills/testdrive/fixture/. /tmp/td/.testdrive/demo/
 node skills/testdrive/server.js /tmp/td/.testdrive/demo
 ```
+
+Issues and pull requests are welcome.
+
+## License
+
+[MIT](LICENSE)

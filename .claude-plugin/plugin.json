@@ -1,9 +1,13 @@
 {
   "name": "testdrive",
   "description": "Manual e2e test runs for the feature you just built: a steps page with statuses, comments, screenshots and videos, results back in the session.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "author": {
-    "name": "Gulomov Bakhtovar"
+    "name": "Gulomov Bakhtovar",
+    "url": "https://github.com/GulomovCreative"
   },
-  "license": "MIT"
+  "homepage": "https://github.com/GulomovCreative/testdrive",
+  "repository": "https://github.com/GulomovCreative/testdrive",
+  "license": "MIT",
+  "keywords": ["testing", "manual-testing", "e2e", "qa", "checklist", "verification"]
 }

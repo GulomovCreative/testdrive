@@ -1,0 +1,23 @@
+name: Bug report
+description: Something in a run, the page or the results went wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got instead. Screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS, browser, Node.js version (`node -v`), Claude Code version (`claude --version`)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: testdrive version
+      description: From `claude plugin list`

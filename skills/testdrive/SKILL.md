@@ -47,7 +47,7 @@ The person only checks. Everything a machine can do before the check — startin
    `node "${CLAUDE_SKILL_DIR}/server.js" "<absolute run dir>"` (keep both quotes: either path may contain spaces)
    It prints `testdrive: http://127.0.0.1:<port>/` and opens the page in the browser in the background. Read the task output until that line appears, then stop reading it.
 
-5. **Tell the user in one or two lines:** the URL, how many scenarios and steps, what you prepared (stand address, data), and that results will come back here by themselves when they press Finish. Then end your turn. Do not poll, sleep or read the output again.
+5. **Tell the user in one or two lines:** the URL, how many scenarios and steps, what you prepared (stand address, data), any question the helper could not settle from the code, and that results will come back here by themselves when they press Finish. Then end your turn. Do not poll, sleep or read the output again.
 
 6. **When a background command ends:**
    - the testdrive server, exit code 0 and `testdrive: finished <path>`: put back what `restore` in `steps.json` lists, then create an empty `restored` file in the run folder, then write the [Summary](#summary). Leave the stand running so fixes can be checked on it, and say how to stop it;

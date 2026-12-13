@@ -26,7 +26,7 @@ jobs:
       # The demo serves the plugin's own run page, so it always matches the released one.
       - run: |
           cp -r site _site
-          cp -r docs/images _site/images
+          mkdir -p _site/images && cp docs/images/* _site/images/
           cp .claude-plugin/icon.png _site/images/icon.png
           cp skills/testdrive/page.html _site/demo/run.html
       - uses: actions/upload-pages-artifact@v3

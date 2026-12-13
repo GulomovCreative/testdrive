@@ -72,7 +72,7 @@ The command's full name is `/testdrive:testdrive`; typing `/testdrive` finds it.
 
 - The Prepared block lists what Claude set up: addresses, logins and files to download. The steps themselves are only about checking.
 - `j`/`k` or `↑`/`↓` move between steps. `1` marks works, `2` with issues, `3` broken and `s` skip. `c` opens the comment, `o` opens the step's link, `Esc` leaves a text field and `Ctrl+Enter` in a comment goes to the next step. Pressing the current status again clears it. The keys also work on non-Latin layouts.
-- To attach a file, use the button, drop it on a step or paste it from the clipboard. Click a screenshot or video to open it full screen. `←`/`→` page through every attachment, last time's included, and `Esc` closes the viewer.
+- To attach a file, use the button, drop it on a step or paste it from the clipboard. The general notes at the end take files the same way; a paste goes to them when you used them last. Click a screenshot or video to open it full screen. `←`/`→` page through every attachment, last time's included, and `Esc` closes the viewer.
 - Everything is saved to the run folder as you go and to the browser's storage, so a reload loses nothing except a file still uploading. If the session was closed, run `/testdrive resume` and keep going. Finish waits for uploads to complete.
 - Light and dark themes follow the system. The interface follows the browser's language (English or Russian). Both can be switched in the bottom bar and are remembered.
 

@@ -63,6 +63,7 @@ The helper writes `steps.json` as described in `steps-guide.md`. The page writes
   "finished": true,
   "updatedAt": "2026-12-11T14:52:03.120Z",
   "note": "Overall fine, but the list is slow with many items",
+  "noteMedia": ["media/note-1765464900000-e5f6.png"],
   "steps": {
     "s1-1": { "status": "pass" },
     "s1-2": { "status": "issue", "comment": "Button flickers on hover", "media": ["media/s1-2-1765464723120-a1b2.png"] },
@@ -72,13 +73,13 @@ The helper writes `steps.json` as described in `steps-guide.md`. The page writes
 }
 ```
 
-Statuses: `pass` works, `issue` works with issues, `fail` broken, `skip` skipped. A step missing from `steps` or without `status` was not checked. Media paths are relative to the run folder. `note` is the general notes field at the end of the page, about the run as a whole; missing or blank means there are none.
+Statuses: `pass` works, `issue` works with issues, `fail` broken, `skip` skipped. A step missing from `steps` or without `status` was not checked. Media paths are relative to the run folder. `note` is the general notes field at the end of the page, about the run as a whole, and `noteMedia` lists the files attached to it; there are no general notes only when `note` is missing or blank and `noteMedia` is missing or empty.
 
 ## Summary
 
-Read `steps.json` and `results.json` of the run. Open every image attached to `fail` and `issue` steps with the Read tool; for videos, give the path and do not open them. Then reply with:
+Read `steps.json` and `results.json` of the run. Open every image attached to `fail` and `issue` steps and to the general notes (`noteMedia`) with the Read tool; for videos, give the path and do not open them. Then reply with:
 
-1. One line of totals: works, with issues, broken, skipped, not checked. If there are general notes (`note`), quote them on the next lines as written.
+1. One line of totals: works, with issues, broken, skipped, not checked. If there are general notes (`note` or `noteMedia`), quote the text on the next lines as written and say what their screenshots show, also when there is no text.
 2. In a recheck run, first every step that has `previous`, each with a verdict from its old and new status: fixed (now `pass`), better (`fail` → `issue`), not fixed (same status), worse (`issue` → `fail`), not rechecked (`skip` or no status). The items below then cover the steps that are not fixed, as usual.
 3. Each broken step, then each step with issues: its number (scenario.step, as on the page) and action, the user's comment, what the screenshots show, and the likely cause in the code (`file:line`) when you can find it.
 4. Skipped and unchecked steps in one short list, with the user's reasons.

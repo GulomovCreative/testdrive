@@ -115,11 +115,11 @@ test('uploads media streamed', async (t) => {
 test('finish keeps only the media the results point to', async () => {
   const dir = makeRun();
   const s = await startServer(dir);
-  for (const n of ['kept.png', 'removed.png']) assert.equal((await put(s, 'media/s1-1-' + n, 'png')).status, 204);
-  const results = { finished: true, steps: { 's1-1': { status: 'fail', media: ['media/s1-1-kept.png'] } } };
+  for (const n of ['s1-1-kept.png', 's1-1-removed.png', 'note-kept.png', 'note-removed.png']) assert.equal((await put(s, 'media/' + n, 'png')).status, 204);
+  const results = { finished: true, noteMedia: ['media/note-kept.png'], steps: { 's1-1': { status: 'fail', media: ['media/s1-1-kept.png'] } } };
   assert.equal((await put(s, 'results.json', JSON.stringify(results))).status, 204);
   assert.equal(await exitedWithin(s), 0);
-  assert.deepEqual(fs.readdirSync(path.join(dir, 'media')), ['s1-1-kept.png']);
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'media')).sort(), ['note-kept.png', 's1-1-kept.png']);
 });
 
 test('the server deletes nothing on request', async (t) => {

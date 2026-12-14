@@ -74,6 +74,7 @@ The command's full name is `/testdrive:testdrive`; typing `/testdrive` finds it.
 - `j`/`k` or `↑`/`↓` move between steps. `1` marks works, `2` with issues, `3` broken and `s` skip. `c` opens the comment, `o` opens the step's link, `Esc` leaves a text field and `Ctrl+Enter` in a comment goes to the next step. Pressing the current status again clears it. The keys also work on non-Latin layouts.
 - To attach a file, use the button, drop it on a step or paste it from the clipboard. The general notes at the end take files the same way; a paste goes to them when you used them last. Click a screenshot or video to open it full screen. `←`/`→` page through every attachment, last time's included, and `Esc` closes the viewer.
 - Everything is saved to the run folder as you go and to the browser's storage, so a reload loses nothing except a file still uploading. If the session was closed, run `/testdrive resume` and keep going. Finish waits for uploads to complete.
+- **Ask Claude** under every step: «Why?», «Is it a bug?», «Fix it», «Better way?» or your own question. It reaches the same session right away (no API key: a background `server.js --wait` ends when a question arrives, and Claude Code wakes the session), and the answer shows up under the step. «Copy prompt» puts the whole step into a prompt for another chat.
 - Light and dark themes follow the system. The interface follows the browser's language (English or Russian). Both can be switched in the bottom bar and are remembered.
 
 ## Where runs live
@@ -88,6 +89,7 @@ Runs are stored in the project under test and are kept out of git:
     files/                files the steps upload, offered for download on the page (in a recheck, also last time's screenshots and videos)
     results.json          your statuses, comments and general notes (saved as you go)
     media/                screenshots and videos
+    asks/                 questions from Ask Claude and their answers
 ```
 
 ## Privacy

@@ -369,3 +369,37 @@ test('attachments: screenshots and videos show inline, anything else downloads, 
   }
   assert.match((await fetch(s.url)).headers.get('content-security-policy'), /frame-ancestors 'none'/);
 });
+
+test('a question from the page wakes --wait and its answer is served', async (t) => {
+  const dir = makeRun();
+  const s = await startServer(dir);
+  t.after(() => s.child.kill());
+  const w = run(dir, '--wait');
+  assert.equal((await put(s, 'asks/1-s1-1.json', JSON.stringify({ step: 's1-1', kind: 'bug', text: 'Is it a bug?' }))).status, 204);
+  assert.equal(await exitedWithin(w), 0, w.output());
+  assert.match(w.output(), /^testdrive: ask .*1-s1-1\.json$/m);
+  fs.writeFileSync(path.join(dir, 'asks', '1-s1-1.answer.md'), 'Yes, fixed.');
+  const list = await (await fetch(s.url + 'asks')).json();
+  assert.deepEqual(list.map((a) => [a.id, a.step, a.text, a.answer]), [['1-s1-1', 's1-1', 'Is it a bug?', 'Yes, fixed.']]);
+  const w2 = run(dir, '--wait'); // a seen question does not wake the next listener
+  assert.equal(await exitedWithin(w2, 1500), 'still running');
+});
+
+test('rejects empty, duplicate, foreign and badly named questions', async (t) => {
+  const s = await startServer(makeRun());
+  t.after(() => s.child.kill());
+  const q = JSON.stringify({ step: 's1-1', text: 'Why?' });
+  assert.equal((await put(s, 'asks/2-s1-1.json', JSON.stringify({ step: 's1-1', text: ' ' }))).status, 400);
+  assert.equal((await put(s, 'asks/2-s1-1.json', q)).status, 204);
+  assert.equal((await put(s, 'asks/2-s1-1.json', q)).status, 409);
+  assert.equal((await put(s, 'asks/x.answer.md', q)).status, 400);
+  assert.equal((await put(s, 'asks/3.json', q, { 'X-Testdrive-Run': 'other' })).status, 409);
+});
+
+test('--wait ends when the run is finished', async () => {
+  const dir = makeRun();
+  fs.writeFileSync(path.join(dir, 'results.json'), JSON.stringify({ finished: true, steps: {} }));
+  const w = run(dir, '--wait');
+  assert.equal(await exitedWithin(w), 0);
+  assert.match(w.output(), /testdrive: run over/);
+});

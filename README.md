@@ -35,7 +35,7 @@ Some bugs only show up when a person clicks through the feature, after the tests
 4. You press Finish, and the results come back into the same session. Claude looks at your screenshots, sums up what failed and proposes fixes.
 5. After the fixes, `/testdrive recheck` repeats only the steps that failed, with what you saw last time next to each.
 
-Drafts and data commands run in a helper agent, so your session stays readable.
+Drafts and data commands run in a helper agent, so your session stays readable. A second helper then reviews the steps against the code before the page opens; see [docs/accuracy.md](docs/accuracy.md).
 
 ## Install
 
@@ -85,6 +85,7 @@ Runs are stored in the project under test and are kept out of git:
   .gitignore              keeps runs out of git
   2026-12-11-1430-email-sign-in/
     steps.json            the steps and what was prepared for them
+    facts.md, inventory.md, report.txt   what the change does, how the steps cover it, likely bugs
     files/                files the steps upload, offered for download on the page (in a recheck, also last time's screenshots and videos)
     results.json          your statuses, comments and general notes (saved as you go)
     media/                screenshots and videos

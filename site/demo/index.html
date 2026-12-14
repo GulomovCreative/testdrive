@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>testdrive demo</title>
+<meta name="robots" content="noindex">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:15px system-ui,sans-serif;color:#626a73;background:#f4f3ef}@media (prefers-color-scheme:dark){body{background:#0d0e10;color:#9aa1a9}}</style>
+</head>
+<body>
+<p>Loading the demo…</p>
+<script>
+// The run page needs its server; a service worker plays that part. Open the page once the worker controls this tab.
+const go = () => location.replace('run.html');
+if (!('serviceWorker' in navigator)) go(); // the page still works, it just can't attach files
+else {
+  navigator.serviceWorker.addEventListener('controllerchange', go);
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { if (navigator.serviceWorker.controller) go(); }, go);
+}
+</script>
+</body>
+</html>

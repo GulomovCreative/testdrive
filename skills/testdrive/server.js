@@ -144,7 +144,8 @@ async function readBody(req) {
 
 // Attachments removed on the page keep their files until the end; then media/ keeps only what the results point to.
 function dropRemovedMedia(data) {
-  const kept = new Set(Object.values(data.steps || {}).flatMap((s) => (Array.isArray(s?.media) ? s.media : [])));
+  const lists = [data.noteMedia, ...Object.values(data.steps || {}).map((s) => s?.media)];
+  const kept = new Set(lists.flatMap((m) => (Array.isArray(m) ? m : [])));
   const dir = path.join(runDir, 'media');
   try {
     for (const name of fs.readdirSync(dir)) if (!kept.has('media/' + name)) fs.rmSync(path.join(dir, name), { force: true });

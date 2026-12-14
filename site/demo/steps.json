@@ -1,0 +1,78 @@
+{
+  "title": "Email sign-in",
+  "summary": "Added sign-in with email and password, validation errors and a “Remember me” checkbox.",
+  "scenarios": [
+    {
+      "id": "s1",
+      "title": "Successful sign-in",
+      "steps": [
+        {
+          "id": "s1-1",
+          "do": "Open the sign-in page, enter `test@example.com` and `secret`, press “Sign in”",
+          "expect": "You land on the dashboard, your name is in the header"
+        },
+        {
+          "id": "s1-2",
+          "do": "Tick “Remember me”, sign in and restart the browser",
+          "expect": "You are still signed in"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "Input errors",
+      "steps": [
+        {
+          "id": "s2-1",
+          "do": "Press “Sign in” with both fields empty",
+          "expect": "No request is sent, hints appear under the fields:\n- email: “Enter your email”\n- password: “Enter your password”"
+        },
+        {
+          "id": "s2-2",
+          "do": "Enter `not-an-email` in the email field",
+          "expect": "Hint “Invalid email format”"
+        },
+        {
+          "id": "s2-3",
+          "do": "Sign in as `locked@example.com`",
+          "expect": "Message “Account is locked”, no redirect"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "title": "Edge cases",
+      "steps": [
+        {
+          "id": "s3-1",
+          "do": "Press “Sign in” twice quickly",
+          "expect": "One request goes out, the button is disabled until the response"
+        },
+        {
+          "id": "s3-2",
+          "do": "Narrow the window to 360 px",
+          "expect": "The form stays inside the screen, the button is fully visible"
+        }
+      ]
+    }
+  ],
+  "prepared": [
+    {
+      "label": "Stand",
+      "text": "`http://localhost:3000`"
+    },
+    {
+      "label": "Login",
+      "text": "`test@example.com` / `secret`"
+    },
+    {
+      "label": "Data",
+      "text": "User `test@example.com` created, `locked@example.com` locked"
+    },
+    {
+      "label": "Bad logins",
+      "text": "CSV for a bulk check",
+      "file": "bad-logins.txt"
+    }
+  ]
+}

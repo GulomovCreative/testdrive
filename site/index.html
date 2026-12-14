@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>testdrive: hand-test what you just built in Claude Code</title>
+<meta name="description" content="A Claude Code plugin for checking a feature by hand. Claude writes the steps and sets up test data, you mark each step on a local page, and your notes go back into the session.">
+<link rel="icon" href="images/icon.png">
+<meta property="og:title" content="testdrive">
+<meta property="og:description" content="Hand-test what you just built in Claude Code. The results land back in the session.">
+<meta property="og:image" content="https://gulomovcreative.github.io/testdrive/images/social-preview.png">
+<meta property="og:url" content="https://gulomovcreative.github.io/testdrive/">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+@font-face { font-family: "Inter Tight"; font-weight: 400 700; font-display: swap; src: url(fonts/inter-tight.woff2) format("woff2"); }
+@font-face { font-family: "Instrument Serif"; font-weight: 400; font-display: swap; src: url(fonts/instrument-serif.woff2) format("woff2"); }
+@font-face { font-family: "Instrument Serif"; font-style: italic; font-weight: 400; font-display: swap; src: url(fonts/instrument-serif-italic.woff2) format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400 600; font-display: swap; src: url(fonts/jetbrains-mono.woff2) format("woff2"); }
+/* Two sides, one page: the dark half is Claude's session, the light half is the page you click through. No theme switch: the site is both. */
+:root {
+  --dark: #0d0e10; --dark-card: #17191c; --dark-fg: #c9ced4; --dark-dim: #868e97; --dark-line: rgb(255 255 255 / .1);
+  --light: #f4f3ef; --light-fg: #4a5058; --light-dim: #626a73; --light-line: rgb(20 26 33 / .12); --ink: #15191d;
+  --accent: #ff7a2f; --accent-ink: #160a02; --ok: #4cc75f; --warn: #f5b03a; --bad: #ec6a6a;
+  --serif: "Instrument Serif", Georgia, serif; --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --halves: linear-gradient(90deg, var(--dark) 50%, var(--light) 50%); --pad: clamp(1.25rem, 4vw, 2.5rem);
+  --fs: clamp(4rem, 11vw, 10.5rem); --ring: 17rem; --ring-top: calc(9.5rem + var(--fs) * 1.72 + 3rem);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--dark); color: var(--light-fg); font: 400 1.0625rem/1.55 "Inter Tight", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+a { color: inherit; }
+p, h1, h2, h3 { margin: 0; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+code { font: .875em var(--mono); padding: .05em .35em; border-radius: 5px; background: rgb(128 128 128 / .14); white-space: nowrap; }
+.g { color: var(--ok); } .y { color: var(--warn); } .e { color: var(--bad); } .o { color: var(--accent); } .d { color: var(--dark-dim); }
+h2 { font: 400 clamp(3rem, 7vw, 6rem)/.92 var(--serif); letter-spacing: -.02em; text-wrap: balance; }
+
+.btn { height: 3rem; padding: 0 1.4rem; border-radius: 99px; display: inline-flex; align-items: center; gap: .55rem; font-weight: 600; text-decoration: none; background: var(--accent); color: var(--accent-ink); white-space: nowrap; }
+.btn:hover { background: #ff8e4d; }
+.btn svg { width: .8rem; height: .8rem; fill: currentColor; }
+.cmd { height: 3rem; padding: 0 .5rem 0 1.1rem; border-radius: 99px; display: inline-flex; align-items: center; gap: .6rem; font: .8125rem var(--mono); background: #fff; color: var(--ink); box-shadow: 0 0 0 1px var(--light-line); white-space: nowrap; max-width: 100%; }
+.cmd span { overflow: hidden; text-overflow: ellipsis; }
+.copy { height: 2rem; padding: 0 .8rem; border: 0; border-radius: 99px; background: var(--ink); color: #fff; font: 600 .8125rem "Inter Tight", sans-serif; cursor: pointer; }
+
+/* Hero */
+/* Everything under the headline hangs off the ring: cards level with its centre, buttons a clear gap below it. */
+.split { position: relative; min-height: calc(var(--ring-top) + var(--ring) + 15rem); display: grid; grid-template-columns: 1fr 1fr; isolation: isolate; }
+.l { background: var(--dark); color: var(--dark-fg); position: relative; overflow: hidden; }
+.r { background: var(--light); position: relative; overflow: hidden; }
+.r::before, .page::before { content: ""; position: absolute; inset: 0; background: radial-gradient(rgb(21 25 29 / .13) 1px, transparent 1.5px) 0 0 / 20px 20px; mask-image: linear-gradient(transparent, #000 60%); pointer-events: none; }
+nav { position: absolute; inset: 0 0 auto; z-index: 3; display: flex; align-items: center; gap: 2rem; padding: 1.25rem var(--pad); color: #fff; mix-blend-mode: difference; font-weight: 500; }
+nav a { text-decoration: none; } nav a:hover { text-decoration: underline; text-underline-offset: .3em; }
+.brand { display: flex; gap: .6rem; align-items: center; font-size: 1.125rem; font-weight: 600; margin-right: auto; }
+.brand img { width: 1.75rem; height: 1.75rem; border-radius: 7px; }
+.tag { position: absolute; top: 6.5rem; font: 500 .8125rem var(--mono); display: flex; gap: .5rem; align-items: center; }
+.tag::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: var(--accent); }
+.l .tag { right: 2.5rem; color: #8b929b; } .r .tag { left: 2.5rem; color: var(--light-dim); }
+/* White with "difference" reads light on the dark half and dark on the light half, wherever the seam cuts the line. */
+h1, .how h2 { color: #fff; mix-blend-mode: difference; text-align: center; }
+h1 { position: absolute; z-index: 2; left: 0; right: 0; top: 9.5rem; font: 400 var(--fs)/.86 var(--serif); letter-spacing: -.03em; pointer-events: none; }
+h1 em { display: block; }
+.ring { position: absolute; z-index: 2; left: 50%; top: var(--ring-top); translate: -50% 0; width: var(--ring); height: var(--ring); }
+.ring svg { width: 100%; height: 100%; position: relative; animation: spin 26s linear infinite; }
+@keyframes spin { to { rotate: 360deg; } }
+.ring text { font: 500 13.5px var(--mono); letter-spacing: .06em; fill: #fff; }
+.disc { position: absolute; inset: 0; border-radius: 50%; background: var(--ink); box-shadow: 0 30px 70px -20px rgb(0 0 0 / .7); }
+.hub { position: absolute; inset: 3.1rem; border-radius: 50%; background: var(--accent); display: grid; place-items: center; color: var(--accent-ink); font: italic 400 2.6rem/1 var(--serif); box-shadow: 0 0 0 10px rgb(255 122 47 / .18), 0 30px 60px -10px rgb(255 122 47 / .6); }
+.card { position: absolute; top: calc(var(--ring-top) + var(--ring) / 2); translate: 0 -50%; width: min(24rem, calc(100% - 15.5rem)); border-radius: 14px; }
+.term { background: var(--dark-card); border: 1px solid var(--dark-line); border-radius: 14px; padding: 1rem 1.25rem 1.2rem; font: .8125rem/1.8 var(--mono); color: var(--dark-fg); box-shadow: 0 40px 80px -30px #000; }
+.term pre { margin: 0; font: inherit; white-space: pre-wrap; }
+.term b { display: block; margin-bottom: .4rem; font: 500 .75rem "Inter Tight", sans-serif; color: var(--dark-dim); }
+.l .term { right: 13rem; }
+.steps { left: 13rem; background: #fff; border: 1px solid var(--light-line); box-shadow: 0 40px 80px -30px rgb(21 25 29 / .45); font-size: .875rem; overflow: hidden; color: #33393f; }
+.st { display: grid; grid-template-columns: 1.5rem 1fr auto; gap: .9rem; padding: .75rem 1.1rem; position: relative; align-items: center; }
+.st + .st { border-top: 1px solid #e4e7ea; }
+.st::before { content: ""; position: absolute; left: calc(1.1rem + .75rem - 1px); top: 0; bottom: 0; width: 2px; background: #dadee2; }
+.st:first-child::before { top: 50%; } .st:last-child::before { bottom: 50%; }
+.st i { position: relative; width: 1.5rem; height: 1.5rem; border-radius: 50%; display: grid; place-items: center; font: normal 700 .7rem "Inter Tight", sans-serif; color: #fff; }
+.st.p i { background: #8fd39b; } .st.p span { opacity: .5; } .st.w i { background: #f59f00; } .st.f i { background: #d63939; }
+.st.n i { background: #fff; color: #626a73; box-shadow: inset 0 0 0 1.5px #dadee2; }
+.st u { text-decoration: none; font-weight: 500; font-size: .75rem; } .st.w u { color: #a86c00; } .st.f u { color: #c02f2f; }
+.cta { position: absolute; z-index: 3; left: 0; right: 0; top: calc(var(--ring-top) + var(--ring) + 4.5rem); display: flex; justify-content: center; gap: .75rem; flex-wrap: wrap; padding: 0 var(--pad); }
+
+/* How a run goes: the seam runs on, and each step sits on the side of whoever moves */
+.how { position: relative; isolation: isolate; background: var(--halves); padding: clamp(5rem, 10vw, 9rem) 0 clamp(3rem, 6vw, 5rem); }
+.how ol { list-style: none; margin: clamp(3rem, 6vw, 5rem) 0 0; padding: 0; }
+.how li { display: grid; grid-template-columns: 1fr 1fr; align-items: center; min-height: 15rem; }
+.num { font: 400 clamp(8rem, 16vw, 14rem)/.8 var(--serif); padding: 0 3.5rem; text-align: right; color: #2c2f34; }
+.claude .num { text-align: left; color: #d9d6cd; }
+.body { padding: 2rem 3.5rem; max-width: 34rem; }
+.you .body { order: 2; }
+.claude .body { justify-self: end; color: var(--dark-fg); }
+.who { font: 500 .8125rem var(--mono); color: var(--light-dim); } .claude .who { color: #8b929b; }
+.how h3 { margin: .4rem 0 .6rem; font: 400 clamp(2rem, 3.2vw, 2.75rem)/1 var(--serif); letter-spacing: -.01em; color: var(--ink); }
+.claude h3 { color: #fff; }
+.art { margin-top: 1.25rem; }
+.chip { display: inline-flex; gap: .6rem; padding: .7rem 1.1rem; border-radius: 12px; background: var(--dark-card); color: var(--dark-fg); font: .8125rem var(--mono); box-shadow: 0 20px 40px -20px rgb(21 25 29 / .6); }
+.prep { border-radius: 12px; background: var(--dark-card); border: 1px solid var(--dark-line); font-size: .9375rem; max-width: 22rem; }
+.prep div { display: grid; grid-template-columns: 4.5rem 1fr; gap: 1rem; padding: .55rem 1rem; } .prep div + div { border-top: 1px solid var(--dark-line); }
+.prep span { color: var(--dark-dim); } .prep code { justify-self: start; color: #fff; }
+.marks { display: flex; gap: .5rem; flex-wrap: wrap; }
+.marks span { display: inline-flex; align-items: center; gap: .45rem; padding: .35rem .8rem; border-radius: 99px; background: #fff; box-shadow: 0 0 0 1px var(--light-line); font-weight: 500; font-size: .9375rem; color: var(--ink); }
+.marks span::before { content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: var(--c); }
+.how .term { box-shadow: none; max-width: 24rem; }
+
+/* On the page: your side */
+.page { position: relative; background: var(--light); padding: clamp(5rem, 10vw, 9rem) var(--pad); }
+.page > * { position: relative; max-width: 76rem; margin-left: auto; margin-right: auto; }
+.page h2 { color: var(--ink); }
+.sub { margin-top: 1.25rem; max-width: 34rem; font-size: 1.1875rem; }
+.show { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 4.5rem); align-items: start; margin-top: clamp(2.5rem, 5vw, 4rem); }
+.shot { position: sticky; top: 2rem; border-radius: 14px; overflow: hidden; border: 1px solid var(--light-line); box-shadow: 0 2px 4px rgb(21 25 29 / .06), 0 50px 90px -40px rgb(21 25 29 / .5); rotate: -1.2deg; }
+.shot img { display: block; width: 100%; height: auto; }
+.facts { margin: 0; }
+.facts div { padding: 1.25rem 0; border-top: 1px solid var(--light-line); }
+.facts div:first-child { border-top: 0; padding-top: 0; }
+.facts dt { font: 400 1.75rem/1.1 var(--serif); color: var(--ink); }
+.facts dd { margin: .4rem 0 0; }
+.facts code { background: #fff; box-shadow: 0 0 0 1px var(--light-line); }
+
+/* Install: back on Claude's side */
+.install { background: var(--dark); color: var(--dark-fg); padding: clamp(5rem, 10vw, 9rem) var(--pad) 2rem; }
+.install > * { max-width: 76rem; margin-left: auto; margin-right: auto; }
+.install h2 { color: #fff; }
+.get { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: clamp(2rem, 5vw, 4.5rem); align-items: end; }
+.get .sub { color: var(--dark-fg); }
+.reqs { list-style: none; margin: 1.5rem 0 0; padding: 0; display: flex; gap: .5rem 1.5rem; flex-wrap: wrap; font: 500 .8125rem var(--mono); color: #8b929b; }
+.reqs li::before { content: "✓ "; color: var(--ok); }
+.install .term { position: relative; box-shadow: none; font-size: .875rem; padding: 1.25rem 5.5rem 1.25rem 1.5rem; } /* the right padding keeps a long command out from under Copy */
+.install .term pre { overflow-x: auto; white-space: pre; }
+.install .copy { position: absolute; top: .9rem; right: .9rem; background: #fff; color: var(--ink); }
+.after { margin-top: 1.5rem; display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; color: #8b929b; }
+footer { margin-top: clamp(4rem, 8vw, 7rem); padding-top: 1.5rem; border-top: 1px solid var(--dark-line); display: flex; gap: 1.5rem; flex-wrap: wrap; justify-content: space-between; font-size: .9375rem; color: #8b929b; }
+
+@media (max-width: 72rem) {
+  /* The seam turns horizontal: Claude's half on top, yours below, the headline still straddling it. */
+  .split { --seam: 27rem; display: block; min-height: 0; background: var(--light); }
+  nav { gap: 1.25rem; } nav a:not(.brand, .gh) { display: none; }
+  .l { height: var(--seam); padding: 5.5rem var(--pad) 0; } .r { padding: 23.5rem var(--pad) 3.5rem; }
+  .tag { position: static; margin-bottom: 1rem; } .r .tag { position: absolute; left: var(--pad); top: 1rem; display: none; }
+  .card, .l .term { position: static; translate: none; width: auto; max-width: 28rem; margin: 0 auto; }
+  h1 { font-size: clamp(2.6rem, 12.5vw, 6rem); top: calc(var(--seam) - .86em); }
+  .ring { --ring: 13rem; top: calc(var(--seam) + 7.5rem); } .hub { inset: 2.4rem; font-size: 2rem; }
+  .cta { position: static; padding: 0 var(--pad) 4rem; }
+  .how { background: var(--light); padding-bottom: 0; }
+  .how li { grid-template-columns: 1fr; min-height: 0; padding: 2.5rem var(--pad); } .how li.claude { background: var(--dark); }
+  .num, .claude .num { padding: 0; text-align: left; font-size: 6rem; } .claude .num { color: #2c2f34; } .you .num { color: #d9d6cd; }
+  .claude .num { order: -1; }
+  .body, .claude .body { padding: 1rem 0 0; justify-self: start; } .you .body { order: 0; }
+  .show, .get { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .shot { position: static; rotate: none; }
+}
+@media (prefers-reduced-motion: reduce) { .ring svg { animation: none; } html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-play" viewBox="0 0 24 24"><path d="m6 3 15 9-15 9z"/></symbol></svg>
+
+<header class="split">
+  <nav>
+    <a class="brand" href="./"><img src="images/icon.png" alt="">testdrive</a>
+    <a href="#how">How it works</a>
+    <a href="#page">The page</a>
+    <a href="demo/">Demo</a>
+    <a class="gh" href="https://github.com/GulomovCreative/testdrive">GitHub</a>
+  </nav>
+  <div class="l">
+    <span class="tag">the session: Claude</span>
+    <div class="card term"><b>Claude Code</b><pre><span class="o">&gt;</span> /testdrive
+<span class="d">  7 steps in 3 scenarios, page opened</span>
+
+  Results: <span class="g">5 working</span>, <span class="y">1 with issues</span>,
+  <span class="e">1 broken</span>. Fixing the lock check.</pre></div>
+  </div>
+  <div class="r">
+    <span class="tag">the page: you</span>
+    <div class="card steps" role="img" aria-label="Steps on the run page: one works, one has issues, one is broken, one is not checked yet">
+      <div class="st p"><i>✓</i><span>Press "Sign in" with both fields empty</span></div>
+      <div class="st w"><i>!</i><span>Enter not-an-email in the email field</span><u>Issues</u></div>
+      <div class="st f"><i>✕</i><span>Sign in as locked@example.com</span><u>Broken</u></div>
+      <div class="st n"><i>4</i><span>Press "Sign in" twice quickly</span></div>
+    </div>
+  </div>
+  <h1>Claude builds. <em>You click through.</em></h1>
+  <div class="ring" aria-hidden="true"><div class="disc"></div><svg viewBox="0 0 200 200"><defs><path id="c" d="M100 100m-84 0a84 84 0 1 1 168 0a84 84 0 1 1-168 0"/></defs><text><textPath href="#c" textLength="527" lengthAdjust="spacing">steps → marks → notes → screenshots → fixes → recheck →&#160;</textPath></text></svg><div class="hub">td</div></div>
+  <div class="cta">
+    <a class="btn" href="demo/"><svg><use href="#i-play"/></svg>Try the live demo</a>
+    <span class="cmd"><span id="cmd1">claude plugin install testdrive@testdrive</span><button class="copy" type="button" data-copy="cmd2" title="Copies both commands: add the marketplace, then install">Copy</button></span>
+  </div>
+</header>
+
+<main>
+  <section class="how" id="how">
+    <h2>How a run goes</h2>
+    <ol>
+      <li class="you">
+        <span class="num" aria-hidden="true">1</span>
+        <div class="body"><span class="who">you</span><h3>Run /testdrive</h3><p>Type it in the session where you built the feature. Add a few words to narrow the run to one part.</p>
+          <div class="art chip"><span class="o">&gt;</span>/testdrive only the sign-in form</div></div>
+      </li>
+      <li class="claude">
+        <div class="body"><span class="who">Claude</span><h3>Claude prepares the run</h3><p>It reads the session and the diff, starts the stand, creates test users and files, and writes steps grouped by scenario, edge cases included.</p>
+          <div class="art prep"><div><span>Stand</span><code>localhost:3000</code></div><div><span>Login</span><code>test@example.com</code></div><div><span>File</span>bad-logins.txt</div></div></div>
+        <span class="num" aria-hidden="true">2</span>
+      </li>
+      <li class="you">
+        <span class="num" aria-hidden="true">3</span>
+        <div class="body"><span class="who">you</span><h3>You go through the steps</h3><p>A page opens in your browser. Mark each step and add a comment, screenshot or video where it helps. Then press Finish.</p>
+          <div class="art marks"><span style="--c:#2fb344">Works</span><span style="--c:#f59f00">With issues</span><span style="--c:#d63939">Broken</span></div></div>
+      </li>
+      <li class="claude">
+        <div class="body"><span class="who">Claude</span><h3>The results come back</h3><p>They land in the same session. Claude reads your notes, looks at the screenshots and proposes fixes.</p>
+          <div class="art term"><pre>  Results: <span class="g">5 working</span>, <span class="y">1 with issues</span>,
+  <span class="e">1 broken</span>. Fixing the lock check.</pre></div></div>
+        <span class="num" aria-hidden="true">4</span>
+      </li>
+      <li class="you">
+        <span class="num" aria-hidden="true">5</span>
+        <div class="body"><span class="who">you</span><h3>Recheck after the fixes</h3><p>A recheck repeats only the steps that failed, with your notes from last time next to each.</p>
+          <div class="art chip"><span class="o">&gt;</span>/testdrive recheck</div></div>
+      </li>
+    </ol>
+  </section>
+
+  <section class="page" id="page">
+    <div>
+      <h2>On the page</h2>
+      <p class="sub">Everything Claude prepared sits at the top, so each step only says what to do and what should happen.</p>
+    </div>
+    <div class="show">
+      <div class="shot"><img src="images/hero-light.png" width="2560" height="1720" loading="lazy" alt="The run page: a step marked With issues, with a comment and an attached screenshot"></div>
+      <dl class="facts">
+        <div><dt>Prepared for you</dt><dd>Addresses, logins and files to download. Before the page opens, Claude checks that every login actually signs in.</dd></div>
+        <div><dt>Edge cases included</dt><dd>Empty fields, wrong input, double clicks, narrow screens and permissions get their own steps, ordered as one walk through the app.</dd></div>
+        <div><dt>Keyboard first</dt><dd><code>j</code>/<code>k</code> to move, <code>1</code> <code>2</code> <code>3</code> to mark, <code>c</code> to comment. The keys work on non-Latin layouts too.</dd></div>
+        <div><dt>Screenshots and video</dt><dd>Attach with a button, drop a file on a step or on the general notes, or paste from the clipboard. Click an attachment to page through all of them full screen.</dd></div>
+        <div><dt>Saved as you go</dt><dd>Results go to the run folder and the browser after every change. If the session closes, <code>/testdrive resume</code> reopens the run.</dd></div>
+        <div><dt>Stays on your machine</dt><dd>A small Node server on <code>127.0.0.1</code> serves the page using built-in modules only. It needs no npm packages or accounts and sends no telemetry.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="install" id="install">
+    <div class="get">
+      <div>
+        <h2>Install</h2>
+        <p class="sub">Add the marketplace and install the plugin. Then type <code>/testdrive</code> in any Claude Code session.</p>
+        <ul class="reqs"><li>Claude Code</li><li>Node.js, any LTS</li><li>Linux, macOS or Windows</li></ul>
+      </div>
+      <div>
+        <div class="term">
+          <pre id="cmd2"><span class="o">$ </span>claude plugin marketplace add GulomovCreative/testdrive
+<span class="o">$ </span>claude plugin install testdrive@testdrive</pre>
+          <button class="copy" type="button" data-copy="cmd2">Copy</button>
+        </div>
+        <p class="after"><a class="btn" href="demo/"><svg><use href="#i-play"/></svg>Try the live demo</a>The demo is the real page with a sample feature. It all stays in your browser.</p>
+      </div>
+    </div>
+    <footer><span>testdrive, MIT license</span><a href="https://github.com/GulomovCreative/testdrive">github.com/GulomovCreative/testdrive</a></footer>
+  </section>
+</main>
+
+<script>
+for (const b of document.querySelectorAll('[data-copy]')) {
+  b.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).innerText.replace(/^\$ /gm, ''));
+    b.textContent = 'Copied';
+    setTimeout(() => (b.textContent = 'Copy'), 1500);
+  });
+}
+</script>
+</body>
+</html>

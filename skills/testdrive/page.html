@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>testdrive</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2221%22%20height%3D%2221%22%20rx%3D%226%22%20fill%3D%22%231f2933%22/%3E%3Ctext%20x%3D%225.2%22%20y%3D%2216.6%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-weight%3D%22700%22%20font-size%3D%2211.5%22%20fill%3D%22%23fff%22%20letter-spacing%3D%22-.4%22%3Etd%3C/text%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%2215.6%22%20r%3D%221.7%22%20fill%3D%22%23e8590c%22/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2221%22%20height%3D%2221%22%20rx%3D%226%22%20fill%3D%22%2315191d%22/%3E%3Ctext%20x%3D%225.2%22%20y%3D%2216.6%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-weight%3D%22700%22%20font-size%3D%2211.5%22%20fill%3D%22%23fff%22%20letter-spacing%3D%22-.4%22%3Etd%3C/text%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%2215.6%22%20r%3D%221.7%22%20fill%3D%22%23e8590c%22/%3E%3C/svg%3E">
 <script>
   // Theme before first paint: saved choice, else the system's.
   (() => {
@@ -13,25 +13,24 @@
   })();
 </script>
 <style>
-/* maxbox design language (Tabler grays, Inter Tight, soft status tints); the steps read as a route with stops. */
+/* Same look as the site: warm paper or near-black, one orange; the steps read as a route with stops. */
 :root {
-  /* Graphite with a road-sign orange for "you are here"; status colours stay Tabler's. */
-  --background: #f4f5f6; --foreground: #33393f; --heading: #15191d; --card: #fff; --raised: #fff;
-  --muted: #eef0f2; --muted-foreground: #626a73; --faint: #9aa1a9;
-  --border: rgb(20 26 33 / .09); --border-strong: #e1e4e7; --input: #dadee2; --rail: #dadee2;
-  --primary: #1f2933; --ink: #1f2933; --ink-foreground: #fff; --accent: #e8590c; --accent-foreground: #fff;
+  --background: #f4f3ef; --dots: rgb(21 25 29 / .1); --foreground: #33393f; --heading: #15191d; --card: #fff; --raised: #fff;
+  --muted: #eceae4; --muted-foreground: #626a73; --faint: #9aa1a9;
+  --border: rgb(20 26 33 / .09); --border-strong: #e2dfd8; --input: #d6d3cb; --rail: #dcd9d1;
+  --primary: #15191d; --ink: #15191d; --ink-foreground: #fff; --accent: #ff7a2f; --accent-foreground: #160a02;
   --active: rgb(31 41 51 / .03); --pressed: #fff;
   --success: #2fb344; --success-soft: #e6f4e8; --success-text: #24883a;
   --warning: #f59f00; --warning-soft: #fdf3e0; --warning-text: #a86c00;
   --error: #d63939; --error-soft: #fbeaea; --error-text: #c02f2f;
-  --neutral: #9aa1a9; --neutral-soft: #eef0f2; --neutral-text: #626a73;
-  --shadow-color: 20 26 33; --radius: 6px; color-scheme: light;
+  --neutral: #9aa1a9; --neutral-soft: #eceae4; --neutral-text: #626a73;
+  --shadow-color: 20 26 33; --radius: 10px; color-scheme: light;
 }
 .dark {
-  --background: #111315; --foreground: #d3d7db; --heading: #f3f5f7; --card: #191c1f; --raised: #1f2326;
+  --background: #0d0e10; --dots: rgb(255 255 255 / .05); --foreground: #d3d7db; --heading: #f3f5f7; --card: #17191c; --raised: #1d2023;
   --muted: rgb(255 255 255 / .05); --muted-foreground: #9aa1a9; --faint: #626a73;
   --border: rgb(255 255 255 / .08); --border-strong: #2a2f34; --input: rgb(255 255 255 / .14); --rail: #2a2f34;
-  --primary: #eef0f2; --ink: #eef0f2; --ink-foreground: #15191d; --accent: #ff7a2f; --accent-foreground: #15191d;
+  --primary: #eef0f2; --ink: #eef0f2; --ink-foreground: #15191d; --accent: #ff7a2f;
   --active: rgb(255 255 255 / .025); --pressed: #2a2f34;
   --success-soft: rgb(47 179 68 / .16); --success-text: #4cc75f;
   --warning-soft: rgb(245 159 0 / .16); --warning-text: #f5b03a;
@@ -42,7 +41,7 @@
 * { box-sizing: border-box; }
 html { scrollbar-gutter: stable; }
 body {
-  margin: 0; background: var(--background); color: var(--foreground);
+  margin: 0; background: var(--background) radial-gradient(var(--dots) 1px, transparent 1.5px) 0 0 / 20px 20px; color: var(--foreground);
   font: 400 .875rem/1.25rem "Inter Tight", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-feature-settings: "liga" 0, "cv03", "cv04", "cv11"; -webkit-font-smoothing: antialiased;
   display: flex; flex-direction: column; min-height: 100vh; /* main grows, so a short run still has the bar at the bottom */
@@ -78,16 +77,16 @@ svg.i { width: 1rem; height: 1rem; flex-shrink: 0; fill: none; stroke: currentCo
 .banner.on { display: block; }
 .banner .container { display: flex; gap: .5rem; align-items: center; padding-top: .625rem; padding-bottom: .625rem; font-weight: 500; }
 
-/* Buttons (maxbox Button: solid with a light top edge, outline flat) */
+/* Buttons: pills; the primary one is solid orange, outline ones sit on the card */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; height: 2.25rem; padding: 0 .875rem;
-  border: 1px solid transparent; border-radius: var(--radius); font-weight: 500; white-space: nowrap; text-decoration: none;
+  border: 1px solid transparent; border-radius: 99px; font-weight: 500; white-space: nowrap; text-decoration: none;
   transition: background-color .15s, border-color .15s, box-shadow .15s; }
 .btn:has(> svg:first-child) { padding-left: .75rem; }
-.btn-primary { background: var(--ink); color: var(--ink-foreground); border: 0; padding: 0 1rem; }
+.btn-primary { background: var(--accent); color: var(--accent-foreground); border: 0; padding: 0 1.125rem; font-weight: 600; }
 .btn-primary:has(> svg:first-child) { padding-left: .875rem; }
 .btn-primary svg.i { width: .9375rem; height: .9375rem; stroke-width: 1.75; }
-.btn-primary:hover { background: color-mix(in srgb, var(--ink) 86%, var(--card)); }
-.btn-primary:active { background: color-mix(in srgb, var(--ink) 76%, var(--card)); }
+.btn-primary:hover { background: color-mix(in srgb, var(--accent) 86%, #fff); }
+.btn-primary:active { background: color-mix(in srgb, var(--accent) 88%, #000); }
 .btn-primary.armed { background: var(--error); color: #fff; }
 .btn-primary.armed:hover { background: color-mix(in srgb, var(--error) 88%, black); }
 .btn-outline { background: var(--card); color: var(--foreground); border-color: var(--input); box-shadow: 0 1px 2px 0 rgb(0 0 0 / .05); }
@@ -100,11 +99,11 @@ svg.i { width: 1rem; height: 1rem; flex-shrink: 0; fill: none; stroke: currentCo
 
 /* Page head */
 .page-head { padding: 2.75rem 0 2rem; }
-h1 { margin: 0; color: var(--heading); font-size: 1.875rem; line-height: 2.25rem; font-weight: 650; letter-spacing: -.02em; }
+h1 { margin: 0; color: var(--heading); font-size: 2.5rem; line-height: 2.75rem; font-weight: 600; letter-spacing: -.035em; text-wrap: balance; }
 .summary { margin: .5rem 0 0; color: var(--muted-foreground); font-size: .9375rem; line-height: 1.5rem; max-width: 42rem; }
 .legend { display: flex; flex-wrap: wrap; gap: .375rem; margin-top: 1.25rem; }
 
-/* Badges (maxbox Badge) */
+/* Badges: status counts, a dot on a soft status tint */
 .badge { display: inline-flex; align-items: center; gap: .375rem; height: 1.5rem; padding: 0 .5rem; border-radius: var(--radius);
   font-size: .75rem; line-height: 1rem; font-weight: 500; white-space: nowrap; }
 .badge::before { content: ''; width: .375rem; height: .375rem; border-radius: 50%; background: currentColor; }
@@ -115,22 +114,22 @@ h1 { margin: 0; color: var(--heading); font-size: 1.875rem; line-height: 2.25rem
 
 /* Prepared before the run: stand address, logins, files */
 .prepared { margin-bottom: 2.5rem; }
-.prepared-title { margin: 0 0 .625rem .25rem; color: var(--heading); font-size: 1rem; line-height: 1.5rem; font-weight: 600; letter-spacing: -.01em; }
+.prepared-title { margin: 0 0 .75rem .25rem; color: var(--heading); font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; letter-spacing: -.02em; }
 .prep-row { display: grid; grid-template-columns: 11rem 1fr auto; gap: 1rem; align-items: center; padding: .625rem .75rem .625rem 1.25rem; min-height: 3rem; }
 .prep-row + .prep-row { border-top: 1px solid var(--rail); }
 .prep-label { color: var(--muted-foreground); }
 .prep-value { color: var(--heading); min-width: 0; overflow-wrap: anywhere; }
 
 /* Scenarios */
-.scenario + .scenario { margin-top: 2rem; }
+.scenario + .scenario { margin-top: 2.75rem; }
 .notes { margin-top: 2.5rem; }
-.scenario-head { display: flex; align-items: baseline; gap: .625rem; margin: 0 0 .625rem .25rem; }
-.scenario-num { color: var(--faint); font-weight: 600; font-variant-numeric: tabular-nums; }
-.scenario-title { margin: 0; flex: 1; color: var(--heading); font-size: 1rem; line-height: 1.5rem; font-weight: 600; letter-spacing: -.01em; }
+.scenario-head { display: flex; align-items: baseline; gap: .75rem; margin: 0 0 .75rem .25rem; }
+.scenario-num { color: var(--faint); font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.scenario-title { margin: 0; flex: 1; color: var(--heading); font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; letter-spacing: -.02em; }
 .scenario-count { color: var(--faint); font-size: .75rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .scenario.complete .scenario-title { color: var(--muted-foreground); font-weight: 500; }
-.steps { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
-  box-shadow: 0 1px 2px 0 rgb(var(--shadow-color) / .04); }
+.steps { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+  box-shadow: 0 1px 2px 0 rgb(var(--shadow-color) / .04), 0 30px 60px -40px rgb(var(--shadow-color) / .35); }
 
 /* Steps on a route: a rail through numbered stops */
 .step { position: relative; scroll-margin: 5rem 0 4.5rem; }
@@ -157,7 +156,6 @@ h1 { margin: 0; color: var(--heading); font-size: 1.875rem; line-height: 2.25rem
 .tag.issue { color: var(--warning-text); } .tag.fail { color: var(--error-text); }
 /* Checked steps step back: same size, quieter text; passed and skipped ones fade further. */
 .step.done:not(.active) .do-line { color: var(--muted-foreground); }
-.step.done:not(.active) code { background: none; border-color: transparent; color: inherit; }
 .step:is([data-status=pass], [data-status=skip]):not(.active) :is(.do-line, .tag) { opacity: .45; transition: opacity .15s; }
 .step:is([data-status=pass], [data-status=skip]):not(.active) .row:hover :is(.do-line, .tag) { opacity: 1; }
 /* Quiet stops stay opaque (mixed with the card colour), so the rail never shows through them. */
@@ -168,33 +166,38 @@ h1 { margin: 0; color: var(--heading); font-size: 1.875rem; line-height: 2.25rem
 .step.active .do-line { white-space: normal; color: var(--heading); font-weight: 500; font-size: .9375rem; }
 .body { display: none; padding: 0 1.25rem 1.25rem 3.75rem; }
 .step.active .body { display: block; }
-.expect { display: flex; gap: 1rem; align-items: center; justify-content: space-between; margin-bottom: 1rem;
-  padding: .625rem .875rem; border-radius: 8px; background: var(--muted); }
+/* The expected result is plain text, not a box of its own: the open step already sits inside a card. */
+.expect { display: flex; gap: 1rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
 .expect-label { display: block; color: var(--muted-foreground); font-size: .75rem; line-height: 1rem; font-weight: 500; margin-bottom: .125rem; }
 .expect-text { color: var(--heading); }
+.expect-text ul { margin: .25rem 0; padding-left: 1.25rem; }
+.expect-text li::marker { color: var(--muted-foreground); }
 code { font: .8125rem/1.25rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--muted);
   border: 1px solid var(--border); padding: 0 .3125rem; border-radius: 4px; cursor: copy; }
-.expect code { background: var(--card); }
 
-/* Status switch (maxbox TabsList); pressed differs by fill and colour only, never by width */
-.segmented { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--muted); border: 1px solid var(--border);
-  border-radius: 8px; margin-bottom: .75rem; }
-.seg { display: inline-flex; align-items: center; gap: .5rem; height: 2rem; padding: 0 .75rem; border: 0; border-radius: 5px;
-  background: none; color: var(--muted-foreground); white-space: nowrap; }
-.seg:hover { color: var(--foreground); }
-.seg kbd { font: 500 .6875rem/1rem ui-monospace, monospace; min-width: 1.125rem; padding: 0 .25rem; border-radius: 4px;
-  border: 1px solid var(--border-strong); color: var(--faint); background: var(--card); text-align: center; }
-.seg .dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--neutral); }
-.seg.pass .dot { background: var(--success); } .seg.issue .dot { background: var(--warning); } .seg.fail .dot { background: var(--error); }
-.seg[aria-pressed=true] { background: var(--pressed); color: var(--heading);
-  box-shadow: 0 1px 2px 0 rgb(var(--shadow-color) / .12), 0 1px 3px 0 rgb(var(--shadow-color) / .08); }
-.seg.pass[aria-pressed=true] { color: var(--success-text); } .seg.issue[aria-pressed=true] { color: var(--warning-text); }
-.seg.fail[aria-pressed=true] { color: var(--error-text); }
+/* Status switch: one bordered strip shaped like the field under it, cut into four; the chosen part fills with its status colour */
+.segmented { display: inline-flex; flex-wrap: wrap; overflow: hidden; margin-bottom: .75rem; background: var(--card);
+  border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 1px 2px 0 rgb(var(--shadow-color) / .05); }
+.seg { --c: var(--neutral); display: inline-flex; align-items: center; gap: .5rem; height: 2.25rem; padding: 0 .875rem; border: 0;
+  background: none; color: var(--foreground); font-weight: 500; white-space: nowrap; }
+.seg.pass { --c: var(--success); } .seg.issue { --c: var(--warning); } .seg.fail { --c: var(--error); }
+.seg + .seg { box-shadow: -1px 0 0 var(--border); }
+.seg:hover { background: var(--muted); }
+.seg:focus-visible { box-shadow: inset 0 0 0 2px var(--muted-foreground); }
+.seg kbd { font: 500 .6875rem/1rem ui-monospace, monospace; color: var(--faint); }
+.seg .dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--c); }
+.seg[aria-pressed=true] { background: var(--c); color: #fff; }
+/* White is unreadable on the green, the amber and the light theme's grey. */
+.seg:is(.pass, .issue)[aria-pressed=true], html:not(.dark) .seg.skip[aria-pressed=true] { color: #15191d; }
+.seg[aria-pressed=true] :is(.dot, kbd) { background: none; color: inherit; opacity: .75; }
+.seg[aria-pressed=true] .dot { background: currentColor; }
 
-textarea { display: block; width: 100%; min-height: 5rem; resize: vertical; padding: .5rem .75rem; border: 1px solid var(--input);
+textarea { display: block; width: 100%; min-height: 5rem; resize: vertical; padding: .625rem .875rem; border: 1px solid var(--border);
   border-radius: var(--radius); background: var(--card); color: var(--foreground); outline: none;
   box-shadow: 0 1px 2px 0 rgb(var(--shadow-color) / .05); transition: border-color .15s; }
 textarea::placeholder { color: var(--faint); }
+/* General notes are a card like the steps, with the same field and attachments inside. */
+.notes-card { padding: 1.25rem; }
 textarea:focus-visible { border-color: var(--muted-foreground); box-shadow: 0 1px 2px 0 rgb(var(--shadow-color) / .05); }
 .attach { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: .75rem; color: var(--faint); font-size: .75rem; }
 .attach label { cursor: pointer; }
@@ -231,10 +234,33 @@ textarea:focus-visible { border-color: var(--muted-foreground); box-shadow: 0 1p
 .thumb { position: relative; }
 .thumb img, .thumb video { display: block; height: 5.5rem; max-width: 12rem; object-fit: cover; border-radius: var(--radius);
   border: 1px solid var(--border); background: var(--muted); }
-.thumb button { position: absolute; top: -.5rem; right: -.5rem; width: 1.5rem; height: 1.5rem; padding: 0; display: grid; place-items: center;
+.thumb-open { position: relative; display: block; padding: 0; border: 0; background: none; border-radius: var(--radius); cursor: zoom-in; }
+.thumb-open::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius); background: rgb(0 0 0 / 0); transition: background .15s; }
+.thumb-open:hover::after, .thumb-open:focus-visible::after { background: rgb(0 0 0 / .4); }
+.thumb-open svg.i { position: absolute; inset: 0; z-index: 1; margin: auto; width: 1.75rem; height: 1.75rem; color: #fff;
+  stroke-width: 1.5; filter: drop-shadow(0 1px 3px rgb(0 0 0 / .6)); pointer-events: none; transition: opacity .15s; }
+.thumb-open svg.play { fill: currentColor; }
+.thumb-open svg.expand { width: 1.375rem; height: 1.375rem; stroke-width: 2; opacity: 0; }
+.thumb-open:hover svg.expand, .thumb-open:focus-visible svg.expand { opacity: 1; }
+.thumb .remove { position: absolute; top: -.5rem; right: -.5rem; width: 1.5rem; height: 1.5rem; padding: 0; display: grid; place-items: center;
   border-radius: 50%; border: 1px solid var(--input); background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px 0 rgb(0 0 0 / .08); }
-.thumb button svg.i { width: .75rem; height: .75rem; }
-.step.drop { outline: 2px dashed var(--muted-foreground); outline-offset: -4px; }
+.thumb .remove svg.i { width: .75rem; height: .75rem; }
+.viewer { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  background: rgb(0 0 0 / .92); color: #fff; overscroll-behavior: contain; }
+.viewer[open] { display: grid; grid-template: auto minmax(0, 1fr) / 4rem minmax(0, 1fr) 4rem; }
+.viewer::backdrop { background: none; }
+.viewer-bar { grid-area: 1 / 1 / 2 / 4; display: flex; align-items: center; gap: 1rem; padding: .75rem 1rem; font-size: .875rem; color: rgb(255 255 255 / .75); }
+.viewer-bar .viewer-btn { margin-left: auto; }
+.viewer-stage { grid-area: 2 / 2; display: grid; place-items: center; padding-bottom: 1rem; min-height: 0; }
+.viewer-stage img, .viewer-stage video { max-width: 100%; max-height: calc(100vh - 5rem); object-fit: contain; }
+.viewer-btn { width: 2.5rem; height: 2.5rem; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
+  background: rgb(255 255 255 / .1); color: #fff; }
+.viewer-btn:hover { background: rgb(255 255 255 / .2); }
+.viewer-btn[hidden] { display: none; }
+.viewer-nav { grid-row: 2; align-self: center; justify-self: center; }
+.viewer-nav.next { grid-column: 3; }
+@media (max-width: 40rem) { .viewer[open] { grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; } }
+.step.drop, .notes.drop .steps { outline: 2px dashed var(--muted-foreground); outline-offset: -4px; }
 
 /* Sticky, not fixed: the bar keeps its own place at the end, so the page always scrolls to the bottom. */
 footer { position: sticky; bottom: 0; background: color-mix(in srgb, var(--card) 88%, transparent);
@@ -244,12 +270,12 @@ footer .container { display: flex; align-items: center; gap: 1rem; max-width: no
 .keys { display: flex; gap: 1.25rem; min-width: 0; overflow: hidden; white-space: nowrap; }
 .keys.clipped { mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); }
 .prefs { display: flex; align-items: center; gap: .5rem; margin-left: auto; flex-shrink: 0; }
-.lang { display: inline-flex; gap: 2px; padding: 2px; background: var(--muted); border: 1px solid var(--border); border-radius: 6px; }
-.lang button { height: 1.5rem; padding: 0 .5rem; border: 0; border-radius: 4px; background: none; color: var(--muted-foreground);
+.lang { display: inline-flex; gap: 2px; padding: 2px; background: var(--muted); border: 1px solid var(--border); border-radius: 99px; }
+.lang button { height: 1.5rem; padding: 0 .5rem; border: 0; border-radius: 99px; background: none; color: var(--muted-foreground);
   font-size: .75rem; font-weight: 500; }
 .lang button:hover { color: var(--foreground); }
 .lang button[aria-pressed=true] { background: var(--pressed); color: var(--heading); box-shadow: 0 1px 2px 0 rgb(var(--shadow-color) / .12); }
-.pref-btn { display: inline-flex; align-items: center; gap: .375rem; height: 1.75rem; padding: 0 .5rem; border: 0; border-radius: 6px;
+.pref-btn { display: inline-flex; align-items: center; gap: .375rem; height: 1.75rem; padding: 0 .625rem; border: 0; border-radius: 99px;
   background: none; color: var(--muted-foreground); font-size: .75rem; font-weight: 500; }
 .pref-btn:hover { background: var(--muted); color: var(--foreground); }
 .pref-btn svg.i { width: .875rem; height: .875rem; }
@@ -270,29 +296,31 @@ body.finished .top-progress, body.finished #finish { display: none; }
 .done-card p { color: var(--muted-foreground); margin: .375rem 0 1.5rem; }
 .done-card .strip { width: 100%; }
 
-/* Toasts: compact ink cards (same ink as Finish), newest on top, at most three */
+/* Toasts: raised cards, the status shown by a tinted round icon; newest on top, at most three plus any upload in progress */
 .toasts { position: fixed; top: 4.25rem; right: 1.5rem; left: 1.5rem; z-index: 100; display: flex; flex-direction: column;
   align-items: flex-end; gap: .5rem; pointer-events: none; }
-.toast { position: relative; overflow: hidden; pointer-events: auto; display: flex; align-items: flex-start; gap: .625rem;
-  width: min(22rem, 100%); padding: .75rem .5rem .75rem .875rem; border-radius: 10px; background: var(--ink); color: var(--ink-foreground);
-  box-shadow: 0 12px 32px -8px rgb(var(--shadow-color) / .35), 0 2px 6px rgb(var(--shadow-color) / .12); animation: toast-in .18s ease-out; }
-.dark .toast { box-shadow: 0 12px 32px -8px rgb(0 0 0 / .6); }
+.toast { position: relative; overflow: hidden; pointer-events: auto; display: flex; align-items: center; gap: .75rem;
+  width: min(22rem, 100%); padding: .75rem .625rem .75rem .75rem; border-radius: 14px; background: var(--raised); color: var(--foreground);
+  border: 1px solid var(--border); box-shadow: 0 1px 2px rgb(var(--shadow-color) / .06), 0 16px 40px -12px rgb(var(--shadow-color) / .3);
+  animation: toast-in .18s ease-out; }
+.dark .toast { box-shadow: 0 16px 40px -12px rgb(0 0 0 / .7); }
 @keyframes toast-in { from { transform: translateY(-.375rem); opacity: 0; } }
-.toast-icon { display: grid; place-items: center; height: 1.25rem; flex-shrink: 0; }
+.toast-icon { display: grid; place-items: center; width: 2rem; height: 2rem; flex-shrink: 0; border-radius: 50%;
+  background: var(--neutral-soft); color: var(--neutral-text); }
 .toast-icon svg.i { width: 1rem; height: 1rem; stroke-width: 2.25; }
-.toast.success .toast-icon { color: #4cc75f; } .toast.error .toast-icon { color: #f07171; }
-.toast.warning .toast-icon { color: #f5b03a; } .toast.default .toast-icon { color: color-mix(in srgb, var(--ink-foreground) 70%, transparent); }
-.dark .toast.success .toast-icon { color: #24883a; } .dark .toast.error .toast-icon { color: #c02f2f; } .dark .toast.warning .toast-icon { color: #a86c00; }
+.toast.success .toast-icon { background: var(--success-soft); color: var(--success-text); }
+.toast.error .toast-icon { background: var(--error-soft); color: var(--error-text); }
+.toast.warning .toast-icon { background: var(--warning-soft); color: var(--warning-text); }
 .toast-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .toast-title, .toast-desc { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.toast-title { font-weight: 500; line-height: 1.25rem; }
-.toast-desc { font-size: .75rem; line-height: 1rem; margin-top: .125rem; color: color-mix(in srgb, var(--ink-foreground) 62%, transparent); }
-.toast-close { width: 1.5rem; height: 1.5rem; margin: -.125rem 0; flex-shrink: 0; display: grid; place-items: center; padding: 0; border: 0;
-  border-radius: 6px; background: none; color: color-mix(in srgb, var(--ink-foreground) 55%, transparent); }
-.toast-close:hover { background: color-mix(in srgb, var(--ink-foreground) 12%, transparent); color: var(--ink-foreground); }
+.toast-title { color: var(--heading); font-weight: 600; line-height: 1.25rem; }
+.toast-desc { font-size: .75rem; line-height: 1rem; color: var(--muted-foreground); }
+.toast-close { width: 1.75rem; height: 1.75rem; flex-shrink: 0; display: grid; place-items: center; padding: 0; border: 0;
+  border-radius: 50%; background: none; color: var(--faint); }
+.toast-close:hover { background: var(--muted); color: var(--foreground); }
 .toast-close svg.i { width: .875rem; height: .875rem; }
-.toast-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: color-mix(in srgb, var(--ink-foreground) 14%, transparent); }
-.toast-bar span { display: block; height: 100%; background: var(--ink-foreground); transition: width .3s ease-out; }
+.toast-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--muted); }
+.toast-bar span { display: block; height: 100%; background: var(--accent); transition: width .3s ease-out; }
 
 @media (max-width: 40rem) {
   .container { padding: 0 1rem; }
@@ -310,6 +338,12 @@ body.finished .top-progress, body.finished #finish { display: none; }
   .top-progress { margin-right: 0; }
   .topbar .container { gap: .5rem; }
   .keys { display: none; } /* key hints are useless on a phone; theme and language stay */
+}
+/* Too narrow for four in a row: two rows of two, each with its dividing lines. */
+@media (max-width: 24rem) {
+  .segmented { display: grid; grid-template-columns: 1fr 1fr; }
+  .seg { justify-content: center; }
+  .seg:nth-child(n+3) { border-top: 1px solid var(--border); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
@@ -333,6 +367,10 @@ body.finished .top-progress, body.finished #finish { display: none; }
   <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17v4M17 19h4"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4z"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9z"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
 </svg>
@@ -369,6 +407,12 @@ body.finished .top-progress, body.finished #finish { display: none; }
     <div class="strip" id="done-strip"></div>
   </div>
 </section>
+<dialog class="viewer" id="viewer">
+  <div class="viewer-bar"><span class="tabular" id="viewer-caption"></span><button class="viewer-btn" id="viewer-close" type="button"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <button class="viewer-btn viewer-nav prev" id="viewer-prev" type="button"><svg class="i"><use href="#i-left"/></svg></button>
+  <div class="viewer-stage" id="viewer-stage"></div>
+  <button class="viewer-btn viewer-nav next" id="viewer-next" type="button"><svg class="i"><use href="#i-right"/></svg></button>
+</dialog>
 <section class="toasts" id="toasts" aria-live="polite"></section>
 <script>
 'use strict';
@@ -378,7 +422,7 @@ const STRINGS = {
     tag: { pass: 'Работает', issue: 'Замечания', fail: 'Не работает', skip: 'Пропущен' },
     count: { pass: 'работает', issue: 'с замечаниями', fail: 'не работает', skip: 'пропущено', none: 'не проверено' },
     before: 'Было', notes: 'Общие заметки', notesHint: 'Всё, что не про отдельный шаг: общее впечатление, идеи, что ещё проверить', expect: 'Ожидается', open: 'Открыть', download: 'Скачать', prepared: 'Подготовлено', comment: 'Что вы увидели? Ctrl+Enter, чтобы перейти к следующему шагу',
-    attach: 'Прикрепить файл', attachHint: 'Или перетащите сюда, или вставьте из буфера', remove: 'Убрать файл',
+    attach: 'Прикрепить файл', attachHint: 'Или перетащите сюда, или вставьте из буфера', remove: 'Убрать файл', view: 'Открыть на весь экран', step: 'Шаг', prevMedia: 'Предыдущий файл', nextMedia: 'Следующий файл',
     ask: 'Спросить Claude', askKinds: { why: 'Почему так?', bug: 'Это баг?', fix: 'Почини', idea: 'Как лучше?' },
     askPrefill: { why: 'Почему здесь так происходит?', bug: 'Это баг или так задумано?', fix: 'Почини это, пожалуйста.', idea: 'Как сделать это удобнее?' },
     askPlaceholder: 'Вопрос про этот шаг. Claude сам видит шаг, ваш статус, комментарий и скриншоты', askSend: 'Отправить', askCopy: 'Копировать промпт',
@@ -397,7 +441,7 @@ const STRINGS = {
     tag: { pass: 'Works', issue: 'Issues', fail: 'Broken', skip: 'Skipped' },
     count: { pass: 'working', issue: 'with issues', fail: 'broken', skip: 'skipped', none: 'not checked' },
     before: 'Before', notes: 'General notes', notesHint: 'Anything that is not about a single step: overall impression, ideas, what else to check', expect: 'Expected', open: 'Open', download: 'Download', prepared: 'Prepared', comment: 'What did you see? Ctrl+Enter moves to the next step',
-    attach: 'Attach a file', attachHint: 'Or drop it here, or paste from the clipboard', remove: 'Remove file',
+    attach: 'Attach a file', attachHint: 'Or drop it here, or paste from the clipboard', remove: 'Remove file', view: 'Open full screen', step: 'Step', prevMedia: 'Previous file', nextMedia: 'Next file',
     ask: 'Ask Claude', askKinds: { why: 'Why?', bug: 'Is it a bug?', fix: 'Fix it', idea: 'Better way?' },
     askPrefill: { why: 'Why does this happen here?', bug: 'Is this a bug or intended?', fix: 'Please fix this.', idea: 'How could this be easier to use?' },
     askPlaceholder: 'A question about this step. Claude sees the step, your status, comment and screenshots', askSend: 'Send', askCopy: 'Copy prompt',
@@ -423,6 +467,8 @@ const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : null); // no javascr
 
 let localNewer = false, runName, steps, order = [], results, activeId, saveTimer, retryTimer, offline = false, foreign = false, finishArmed = false, uploading = 0;
 const els = {}; // step id -> { root, node, index, tag, buttons, comment, media }
+let notesMedia; // the general notes' attachment strip; in mediaOf, setMedia, paintMedia, attachRow, acceptDrops and upload a null id means the notes
+let notesLast = false; // the last click or focus was inside the general notes, so a paste belongs to them
 const scenarios = []; // { root, count, ids }
 
 function el(tag, props = {}, ...children) {
@@ -455,6 +501,23 @@ function rich(text) {
       navigator.clipboard.writeText(part).then(() => toast('success', T.copied, { description: part, duration: 2000, icon: 'copy' }), () => {});
     } }, part);
   });
+}
+
+// Expected text: one block per line; consecutive "- " lines form one list (blank lines are skipped and do not end it).
+const LIST_ITEM = /^\s*-\s+(?=\S)/;
+function richLines(text) {
+  const out = [];
+  let list = null;
+  for (const line of String(text || '').split(/\r\n?|\n/)) {
+    if (LIST_ITEM.test(line)) {
+      if (!list) out.push(list = el('ul'));
+      list.append(el('li', {}, ...rich(line.replace(LIST_ITEM, ''))));
+    } else if (line.trim()) {
+      list = null;
+      out.push(el('div', {}, ...rich(line)));
+    }
+  }
+  return out;
 }
 
 // --- toasts: same id updates in place (upload progress), newest first, at most three, paused while hovered
@@ -562,12 +625,8 @@ function render() {
       const comment = el('textarea', { placeholder: T.comment, 'aria-label': T.comment,
         oninput: () => { entry(st.id).comment = comment.value; changed(); } });
       const media = el('div', { class: 'media' });
-      const fileInput = el('input', { type: 'file', multiple: true, accept: 'image/*,video/*',
-        onchange: () => { [...fileInput.files].forEach((f) => upload(st.id, f)); fileInput.value = ''; } });
-      const attach = el('div', { class: 'attach' },
-        el('label', { class: 'btn btn-outline btn-sm' }, icon('clip'), T.attach, fileInput), T.attachHint);
       const expect = el('div', { class: 'expect' },
-        el('div', {}, el('span', { class: 'expect-label' }, T.expect), el('span', { class: 'expect-text' }, ...rich(st.expect))),
+        el('div', {}, el('span', { class: 'expect-label' }, T.expect), el('div', { class: 'expect-text' }, ...richLines(st.expect))),
         safeUrl(st.url) ? el('a', { class: 'btn btn-outline btn-sm', href: st.url, target: '_blank', rel: 'noopener' }, icon('external'), T.open) : null);
       const prev = st.previous; // a recheck run: what was seen on this step last time
       const before = prev ? el('div', { class: 'previous' },
@@ -576,15 +635,8 @@ function render() {
         prev.comment ? el('p', {}, prev.comment) : null,
         prev.media?.length ? el('div', { class: 'media' }, ...prev.media.map((m) => el('div', { class: 'thumb' }, preview('files/' + m)))) : null) : null;
       const stepRoot = el('div', { class: 'step', id: 'step-' + st.id }, row,
-        el('div', { class: 'body' }, expect, before, segmented, comment, media, attach, askBlock(st)));
-      stepRoot.addEventListener('dragover', (e) => { e.preventDefault(); stepRoot.classList.add('drop'); });
-      stepRoot.addEventListener('dragleave', () => stepRoot.classList.remove('drop'));
-      stepRoot.addEventListener('drop', (e) => {
-        e.preventDefault();
-        stepRoot.classList.remove('drop');
-        activate(st.id);
-        [...e.dataTransfer.files].forEach((f) => upload(st.id, f));
-      });
+        el('div', { class: 'body' }, expect, before, segmented, comment, media, attachRow(st.id), askBlock(st)));
+      acceptDrops(stepRoot, st.id);
       list.append(stepRoot);
       els[st.id] = { root: stepRoot, node, index: `${si + 1}.${i + 1}`, tag, buttons, comment, media };
       comment.value = results.steps[st.id]?.comment || '';
@@ -593,7 +645,11 @@ function render() {
   const notes = el('textarea', { placeholder: T.notesHint, 'aria-label': T.notes,
     oninput: () => { results.note = notes.value; changed(); } });
   notes.value = results.note || '';
-  $('main').append(el('section', { class: 'notes' }, el('h2', { class: 'prepared-title' }, T.notes), notes));
+  const notesRoot = el('section', { class: 'notes' }, el('h2', { class: 'prepared-title' }, T.notes),
+    el('div', { class: 'steps notes-card' }, notes, (notesMedia = el('div', { class: 'media' })), attachRow(null)));
+  acceptDrops(notesRoot, null);
+  $('main').append(notesRoot);
+  paintMedia(null);
   $('top-strip').append(...order.map(() => el('span', { class: 'cell' })));
   order.forEach(paintStep);
   paintHeader();
@@ -707,17 +763,62 @@ function paintStep(id) {
   e.tag.className = 'tag ' + (s || '');
   e.tag.textContent = s === 'issue' || s === 'fail' ? T.tag[s] : '';
   for (const k of STATUSES) e.buttons[k].setAttribute('aria-pressed', String(k === s));
-  e.media.replaceChildren(...(results.steps[id]?.media || []).map((p) =>
-    el('div', { class: 'thumb' }, preview(p), el('button', { type: 'button', title: T.remove, 'aria-label': T.remove,
+  paintMedia(id);
+}
+
+const mediaOf = (id) => { const m = id == null ? results.noteMedia : results.steps[id]?.media; return Array.isArray(m) ? m : []; };
+const setMedia = (id, list) => { if (id == null) results.noteMedia = list; else entry(id).media = list; };
+function paintMedia(id) {
+  (id == null ? notesMedia : els[id].media).replaceChildren(...mediaOf(id).map((p) =>
+    el('div', { class: 'thumb' }, preview(p), el('button', { class: 'remove', type: 'button', title: T.remove, 'aria-label': T.remove,
       onclick: () => {
-        entry(id).media = entry(id).media.filter((m) => m !== p);
-        paintStep(id);
+        setMedia(id, mediaOf(id).filter((m) => m !== p));
+        paintMedia(id);
         changed(); // the file stays on disk until Finish, which drops what the results no longer list
       } }, icon('x')))));
 }
 
-const preview = (p) => /\.(webm|mp4|mov|mkv|ogv)$/i.test(p)
-  ? el('video', { src: p, controls: true, preload: 'metadata' }) : el('img', { src: p, alt: p });
+function attachRow(id) {
+  const input = el('input', { type: 'file', multiple: true, accept: 'image/*,video/*',
+    onchange: () => { [...input.files].forEach((f) => upload(id, f)); input.value = ''; } });
+  return el('div', { class: 'attach' }, el('label', { class: 'btn btn-outline btn-sm' }, icon('clip'), T.attach, input), T.attachHint);
+}
+
+function acceptDrops(node, id) {
+  node.addEventListener('dragover', (e) => { e.preventDefault(); node.classList.add('drop'); });
+  node.addEventListener('dragleave', () => node.classList.remove('drop'));
+  node.addEventListener('drop', (e) => {
+    e.preventDefault();
+    node.classList.remove('drop');
+    if (id != null) activate(id);
+    [...e.dataTransfer.files].forEach((f) => upload(id, f));
+  });
+}
+
+const isVideo = (p) => /\.(webm|mp4|mov|mkv|ogv)$/i.test(p);
+const preview = (p) => el('button', { class: 'thumb-open', type: 'button', title: T.view, 'aria-label': T.view, 'data-src': p,
+  onclick: (e) => openViewer(e.currentTarget) },
+  isVideo(p) ? el('video', { src: p, preload: 'metadata', muted: true }) : el('img', { src: p, alt: p }), thumbIcon(isVideo(p) ? 'play' : 'expand'));
+const thumbIcon = (name) => { const i = icon(name); i.classList.add(name); return i; };
+
+// Full-screen viewer: pages through every attachment on the page in page order, this run's and last run's (recheck), wrapping at both ends.
+// An upload that finishes meanwhile repaints the thumbs, so the shown one is found again by its file.
+let viewing = null;
+const liveThumbs = () => [...document.querySelectorAll('.thumb-open')];
+function openViewer(thumb) {
+  showMedia(thumb);
+  $('viewer').showModal();
+}
+function showMedia(from, by = 0) {
+  const gallery = liveThumbs();
+  if (by && gallery.length < 2) return; // nothing to page to; would restart a playing video
+  const at = (Math.max(0, gallery.findIndex((t) => t.dataset.src === from.dataset.src)) + by + gallery.length) % gallery.length;
+  const thumb = (viewing = gallery[at]), p = thumb.dataset.src, step = els[thumb.closest('.step')?.id.slice('step-'.length)];
+  $('viewer-stage').replaceChildren(isVideo(p) ? el('video', { src: p, controls: true, autoplay: true }) : el('img', { src: p, alt: p }));
+  $('viewer-caption').textContent = [gallery.length > 1 ? `${at + 1} / ${gallery.length}` : null,
+    step ? `${T.step} ${step.index}` : null, thumb.closest('.notes') ? T.notes : null, thumb.closest('.previous') ? T.before : null].filter(Boolean).join(' · ');
+  $('viewer-prev').hidden = $('viewer-next').hidden = gallery.length < 2;
+}
 
 function paintHeader() {
   const cells = $('top-strip').children;
@@ -746,6 +847,7 @@ function paintTheme() {
 
 function activate(id, scroll = true) {
   if (!id) return;
+  notesLast = false;
   if (activeId) els[activeId].root.classList.remove('active');
   activeId = id;
   els[id].root.classList.add('active');
@@ -818,7 +920,7 @@ async function upload(id, file) {
   if (offline || foreign) return setBanner(foreign ? 'foreign' : 'offline');
   const fromName = /\.([\w]{1,8})$/.exec(file.name || '');
   const ext = (fromName ? fromName[1] : (file.type.split('/')[1] || 'bin').replace(/^x-/, '').replace(/\W/g, '')).toLowerCase();
-  const name = `${id.replace(/[^\w-]/g, '_')}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
+  const name = `${(id ?? 'note').replace(/[^\w-]/g, '_')}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
   const label = file.name || name;
   const tid = toast('default', T.uploading, { description: label, progress: 0, duration: Infinity });
   let r;
@@ -833,10 +935,10 @@ async function upload(id, file) {
   uploading--;
   if (r.status === 409) return dismissToast(tid), setBanner('foreign');
   if (!r.ok) return toast('error', T.uploadFailed, { id: tid, description: `${label}: ${r.status} ${r.text}` });
-  (entry(id).media ||= []).push('media/' + name);
-  paintStep(id);
+  setMedia(id, [...mediaOf(id), 'media/' + name]);
+  paintMedia(id);
   changed();
-  toast('success', T.attached, { id: tid, description: label });
+  toast('success', T.attached, { id: tid, description: `${id == null ? T.notes : `${T.step} ${els[id].index}`}: ${label}` }); // says where it went: a paste picks the target itself
 }
 
 // fetch cannot report upload progress; XHR can.
@@ -881,7 +983,7 @@ function toggleTheme() {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (!activeId || document.body.classList.contains('finished')) return;
+  if (!activeId || document.body.classList.contains('finished') || $('viewer').open) return;
   const inField = e.target.matches('textarea, input');
   if (inField) {
     if (e.key === 'Escape') e.target.blur();
@@ -900,11 +1002,14 @@ document.addEventListener('keydown', (e) => {
 
 document.addEventListener('paste', (e) => {
   const files = [...(e.clipboardData?.files || [])];
-  if (!files.length || !activeId || e.target.closest?.('.notes')) return; // general notes take text only; a file there would land on an unrelated step
+  // Spreadsheets and word processors copy text together with a picture of it: in a field the text is what was meant.
+  if (e.target.matches?.('textarea, input') && e.clipboardData.getData('text/plain')) return;
+  if (!files.length || (!notesLast && !activeId)) return;
   e.preventDefault();
-  files.forEach((f) => upload(activeId, f));
+  files.forEach((f) => upload(notesLast ? null : activeId, f));
 });
-// Files dropped outside a step should not navigate the tab away.
+for (const type of ['pointerdown', 'focusin']) document.addEventListener(type, (e) => { notesLast = !!e.target.closest?.('.notes'); });
+// Files dropped outside a step or the general notes should not navigate the tab away.
 document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', (e) => e.preventDefault());
 
@@ -930,6 +1035,19 @@ const findStep = (id) => steps.scenarios.flatMap((s) => s.steps).find((s) => s.i
   addEventListener('resize', fitKeys);
   $('finish').addEventListener('click', finish);
   $('theme').addEventListener('click', toggleTheme);
+  const viewer = $('viewer');
+  for (const [id, label, step] of [['viewer-close', T.close], ['viewer-prev', T.prevMedia, -1], ['viewer-next', T.nextMedia, 1]]) {
+    Object.assign($(id), { title: label, ariaLabel: label, onclick: () => (step ? showMedia(viewing, step) : viewer.close()) });
+  }
+  viewer.addEventListener('click', (e) => { if (e.target === viewer || e.target.matches('.viewer-stage, .viewer-bar')) viewer.close(); });
+  viewer.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'VIDEO') return; // arrows seek a focused video
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); showMedia(viewing, e.key === 'ArrowLeft' ? -1 : 1); }
+  });
+  viewer.addEventListener('close', () => {
+    $('viewer-stage').replaceChildren(); // stops a playing video
+    liveThumbs().find((t) => t.dataset.src === viewing.dataset.src)?.focus(); // the opener may have been repainted away
+  });
   if (localNewer) flush(); // edits made while the server was down
   refreshAsks();
 })();

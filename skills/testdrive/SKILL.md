@@ -23,9 +23,8 @@ The person only checks. Everything a machine can do before the check — startin
 
 2. **Bring up what the steps need.** Do this yourself, in this session: processes started by a helper die with it.
    - Find how the project runs: `CLAUDE.md`, `README`, `Makefile`, `package.json` scripts, compose files, `scripts/`. Prefer the project's own stand or dev command.
-   - For each address the steps need (web, API, a second app): if it already answers (`curl -s -o /dev/null -w '%{http_code}' <url>`), reuse it. Otherwise start it with the Bash tool and `run_in_background: true`, then wait for it in one Bash call with `timeout: 180000`:
-     `for i in $(seq 60); do curl -s -m 2 -o /dev/null <url> && break; node -e "setTimeout(()=>{},2000)"; done; curl -s -m 5 -o /dev/null -w '%{http_code}' <url>`
-     The last number is what counts: `000` means it never answered. Then show the last lines of its output, tell the user what failed and stop: never write steps against an address that does not answer.
+   - For each address the steps need (web, API, a second app): if it already answers an HTTP request with any status, reuse it. Otherwise start it with the Bash tool and `run_in_background: true`, then wait for it in one Bash call with `timeout: 180000`: a loop that requests the address every 2 seconds, up to 60 times, and stops at the first answer (foreground `sleep` is blocked, so pause with `node -e "setTimeout(()=>{},2000)"`). Request it once more after the loop and print the status code.
+     That last status is what counts: no answer means the address never came up. Then show the last lines of its output, tell the user what failed and stop: never write steps against an address that does not answer.
    - Remember each address and login: they go into `prepared`.
    - Only what you cannot start (a physical device, secrets you do not have, a paid outside service) becomes a step, and the step says why.
 
@@ -39,7 +38,7 @@ The person only checks. Everything a machine can do before the check — startin
 
    When it returns, check the result yourself: `node "${CLAUDE_SKILL_DIR}/server.js" "<absolute run dir>" --check`. If that fails or the report starts with `testdrive: failed`, give the helper the error once more; if it still fails, show the error and stop. A `warning` line about the step count: ask the helper once to trim (not in a recheck, whose steps are all needed); if it still warns, go on.
 
-   Then make sure what `prepared` promises still works, since preparing data can restart or reconfigure things: every address answers, and every login signs in the way the browser does it, with the same request its sign-in form sends and an `Origin: <app address>` header, for each app address that uses it (a plain `curl` without `Origin` passes even when the browser would be refused).
+   Then make sure what `prepared` promises still works, since preparing data can restart or reconfigure things: every address answers, and every login signs in the way the browser does it, with the same request its sign-in form sends and an `Origin: <app address>` header, for each app address that uses it (a request without `Origin` passes even when the browser would be refused).
    - Broken in the stand's setup (a config, a restarted service): fix it once, add the fix to `restore` if it changed a file or setting, tell the user what you changed, and check again.
    - Broken in what was built, or still broken after one fix: do not work around it. Tell the user which login fails from which address and stop: steps behind a failing login would all be wasted.
 
@@ -51,7 +50,7 @@ The person only checks. Everything a machine can do before the check — startin
    `node "${CLAUDE_SKILL_DIR}/server.js" "<absolute run dir>" --wait`
    It ends as soon as the person asks something about a step on the page (Ask Claude), so this session wakes on it.
 
-6. **Tell the user in one or two lines:** the URL, how many scenarios and steps, what you prepared (stand address, data), that they can ask about any step with Ask Claude and get the answer on the page, and that results will come back here by themselves when they press Finish. Then end your turn. Do not poll, sleep or read the output again.
+6. **Tell the user in one or two lines:** the URL, how many scenarios and steps, what you prepared (stand address, data), any question the helper could not settle from the code, that they can ask about any step with Ask Claude and get the answer on the page, and that results will come back here by themselves when they press Finish. Then end your turn. Do not poll, sleep or read the output again.
 
 7. **When a background command ends:**
    - the testdrive server, exit code 0 and `testdrive: finished <path>`: put back what `restore` in `steps.json` lists, then create an empty `restored` file in the run folder, then write the [Summary](#summary). Leave the stand running so fixes can be checked on it, and say how to stop it;
@@ -71,6 +70,7 @@ The helper writes `steps.json` as described in `steps-guide.md`. The page writes
   "finished": true,
   "updatedAt": "2026-12-11T14:52:03.120Z",
   "note": "Overall fine, but the list is slow with many items",
+  "noteMedia": ["media/note-1765464900000-e5f6.png"],
   "steps": {
     "s1-1": { "status": "pass" },
     "s1-2": { "status": "issue", "comment": "Button flickers on hover", "media": ["media/s1-2-1765464723120-a1b2.png"] },
@@ -80,13 +80,13 @@ The helper writes `steps.json` as described in `steps-guide.md`. The page writes
 }
 ```
 
-Statuses: `pass` works, `issue` works with issues, `fail` broken, `skip` skipped. A step missing from `steps` or without `status` was not checked. Media paths are relative to the run folder. `note` is the general notes field at the end of the page, about the run as a whole; missing or blank means there are none.
+Statuses: `pass` works, `issue` works with issues, `fail` broken, `skip` skipped. A step missing from `steps` or without `status` was not checked. Media paths are relative to the run folder. `note` is the general notes field at the end of the page, about the run as a whole, and `noteMedia` lists the files attached to it; there are no general notes only when `note` is missing or blank and `noteMedia` is missing or empty.
 
 ## Summary
 
-Read `steps.json` and `results.json` of the run, and the questions and answers in `asks/`. Open every image attached to `fail` and `issue` steps with the Read tool; for videos, give the path and do not open them. Then reply with:
+Read `steps.json` and `results.json` of the run, and the questions and answers in `asks/`. Open every image attached to `fail` and `issue` steps and to the general notes (`noteMedia`) with the Read tool; for videos, give the path and do not open them. Then reply with:
 
-1. One line of totals: works, with issues, broken, skipped, not checked. If there are general notes (`note`), quote them on the next lines as written.
+1. One line of totals: works, with issues, broken, skipped, not checked. If there are general notes (`note` or `noteMedia`), quote the text on the next lines as written and say what their screenshots show, also when there is no text.
 2. In a recheck run, first every step that has `previous`, each with a verdict from its old and new status: fixed (now `pass`), better (`fail` → `issue`), not fixed (same status), worse (`issue` → `fail`), not rechecked (`skip` or no status). The items below then cover the steps that are not fixed, as usual.
 3. Each broken step, then each step with issues: its number (scenario.step, as on the page) and action, the user's comment, what the screenshots show, and the likely cause in the code (`file:line`) when you can find it.
 4. Skipped and unchecked steps in one short list, with the user's reasons. Then the questions asked from the page, one line each, with what was done (answered, fixed at `file:line`).

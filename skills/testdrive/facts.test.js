@@ -14,6 +14,7 @@ const facts = (...args) => execFileSync(process.execPath, [FACTS, ...args], { en
 function repo() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'facts-'));
   git(dir, 'init', '-q', '-b', 'main');
+  git(dir, 'config', 'diff.mnemonicPrefix', 'true'); // the diff then names files `w/…`, not `b/…`
   fs.writeFileSync(path.join(dir, 'server.js'), [
     "const menu = [{ label: 'Главная' }];",
     "route('GET', '/', (req, res) => send(res, 200, 'ok'));",
@@ -116,6 +117,52 @@ test('a repo with no commits: every file counts as added', () => {
   fs.writeFileSync(path.join(dir, 'a.js'), "alert('Готово, всё сохранено');\n");
   git(dir, 'add', '-A');
   assert.match(facts(dir), /a\.js:1 — texts: `Готово, всё сохранено`/);
+});
+
+test('a file name with a space; a new text that is part of a removed one; a moved text', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'facts-'));
+  git(dir, 'init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(dir, 'my file.js'), 'let a;\n');
+  fs.writeFileSync(path.join(dir, 'a.js'), "x('Ошибка сети');\nx('Старый текст');\n-- y;\n");
+  fs.writeFileSync(path.join(dir, 'b.js'), 'let b;\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'base');
+  fs.writeFileSync(path.join(dir, 'my file.js'), "let a;\nalert('Новый текст тут');\n");
+  fs.writeFileSync(path.join(dir, 'a.js'), 'let c;\n');
+  fs.writeFileSync(path.join(dir, 'b.js'), "let b;\ny('Ошибка');\ny('Старый текст');\n");
+  const out = facts(dir);
+  assert.match(out, /- my file\.js:2 — texts: `Новый текст тут`/, out);
+  assert.match(out, /- b\.js:2 — texts: `Ошибка`/, out);
+  assert.doesNotMatch(out, /Старый текст|Ошибка сети/, out);
+});
+
+test('jsx: texts inside elements only, several closing tags on a line', () => {
+  const texts = (src) => fileFacts('b.tsx', src, null).filter((x) => x.kind === 'texts').map((x) => x.text);
+  assert.deepEqual(texts('<div><p>First text</p><span>Second text</span></div>'), ['First text', 'Second text']);
+  assert.deepEqual(texts('const A = () => <li><a href="/x">Home page</a></li>;'), ['Home page']);
+  assert.deepEqual(texts('export const B = () => <p>Hello world</p>; const C = (a: Array<string>, b: number) => <p>Bye now</p>;'), ['Hello world', 'Bye now']);
+  assert.deepEqual(texts('<p>Click on <b>this link</b> to go on</p>'), ['Click on', 'this link', 'to go on']);
+});
+
+test('English templates are texts, class lists and addresses are not', () => {
+  const texts = (src) => fileFacts('x.js', src, null).filter((x) => x.kind === 'texts').map((x) => x.text);
+  assert.deepEqual(texts('toast(`Invoice ${inv.number} paid`);\nt = `Total ${n} items`;\nu = `${n} items selected`;'), ['Invoice ${inv.number} paid', 'Total ${n} items', '${n} items selected']);
+  assert.deepEqual(texts('el.className = `btn ${kind}`;\nc = `btn btn-${kind} ${wide}`;\nu = `${a} ${b}`;\nq = `select * from t where id = ${id}`;'), []);
+});
+
+test('corpusOf in a git repo reads what git lists, not the ignored folders', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'corpus-'));
+  git(dir, 'init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(dir, '.gitignore'), 'env/\n');
+  fs.mkdirSync(path.join(dir, 'env'));
+  for (let i = 0; i < 5; i++) fs.writeFileSync(path.join(dir, 'env', `a${i}.py`), "'Text from the virtualenv'");
+  fs.writeFileSync(path.join(dir, 'tracked.js'), "'Tracked page text'");
+  git(dir, 'add', 'tracked.js');
+  fs.writeFileSync(path.join(dir, 'new.js'), "'Untracked page text'");
+  const corpus = corpusOf([dir], { maxFiles: 3 });
+  assert.match(corpus, /tracked page text/);
+  assert.match(corpus, /untracked page text/);
+  assert.doesNotMatch(corpus, /virtualenv/);
 });
 
 test('odd input does not throw', () => {

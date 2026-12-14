@@ -22,7 +22,7 @@ const PER_KIND = { texts: 150, limits: 60, boundaries: 60, rounding: 30, status:
 const MAX_LINES = 400;
 const MAX_FILE = 1024 * 1024;
 
-const SKIP_DIRS = new Set(['.testdrive', 'node_modules', '.git', 'dist', 'build', 'coverage', 'vendor', '.next']);
+const SKIP_DIRS = new Set(['.testdrive', 'node_modules', '.git', 'dist', 'build', 'coverage', 'vendor', '.next', '.nuxt', '.svelte-kit', '.venv', 'venv', '__pycache__']);
 const SKIP_NAMES = /^(data\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|composer\.lock|Gemfile\.lock|Cargo\.lock|poetry\.lock|.*\.min\.(js|css)|.*\.map)$/i;
 const CODE_EXT = /\.(m?js|cjs|jsx|tsx?|mts|cts|json|vue|svelte|py|rb|php|go|java|kt|swift|cs)$/i;
 const HTML_EXT = /\.(html?|ejs|hbs|handlebars|njk|erb|twig|vue|svelte|jsx|tsx)$/i;
@@ -44,6 +44,7 @@ const unescape = (s) => s.replace(/\\(u\{?[0-9a-fA-F]{4,5}\}?|x[0-9a-fA-F]{2}|.)
 function regexCanStart(src, i) {
   let k = i - 1; while (k >= 0 && (src[k] === ' ' || src[k] === '\t')) k--;
   if (k < 0 || src[k] === '\n') return true;
+  if (src[i - 1] === '<') return false; // `</p>`: a closing tag in JSX and templates
   if ('(,=:[!&|?{};+-*%<>~^'.includes(src[k])) return true;
   return /\b(return|typeof|case|do|else|in|of|void|yield|await)$/.test(src.slice(Math.max(0, k - 8), k + 1));
 }
@@ -119,6 +120,7 @@ function lex(src, { slashComments = true, hashComments = false } = {}) {
 const lineStarts = (src) => { const s = [0]; for (let i = 0; i < src.length; i++) if (src[i] === '\n') s.push(i + 1); return s; };
 const lineOf = (starts, off) => { let lo = 0, hi = starts.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= off) lo = mid; else hi = mid - 1; } return lo + 1; };
 
+const INTERP = /\$\{(?:[^{}]|\{[^}]*\})*\}/g;
 // Is a plain string literal (not HTML) something a person reads?
 function userFacing(text, before) {
   const t = norm(text);
@@ -128,16 +130,21 @@ function userFacing(text, before) {
   if (/^(https?:|mailto:|tel:|data:|\/|\.\.?\/)/i.test(t)) return false;
   if (NON_LATIN.test(t)) return true;
   if (!/\s/.test(t)) return false;
-  if (/[{};=<>\\|]|^\s*[.#[][\w-]|::?[\w-]+\(|\b(select|insert|update|delete|create|drop)\s.*\b(from|into|table|set|where)\b/i.test(t)) return false;
-  if (/^[\w$.:/-]+( [\w$.:/-]+)*$/.test(t) && t.split(' ').every((w) => /^[a-z0-9_$.:/-]+$/.test(w)) && /[-_.:/]/.test(t)) return false; // class lists, event lists
-  if (/\b(utf-8|charset|application\/|text\/|Bearer|GMT)\b/i.test(t)) return false;
+  // ${…} is a value filled in at run time: judge the words around it. One lowercase word is a class list (`btn ${kind}`).
+  const b = norm(t.replace(INTERP, ' '));
+  if (b !== t && (!/\p{L}{2}/u.test(b) || (!/\s/.test(b) && !/[A-Z]/.test(b)))) return false;
+  if (/[{};=<>\\|]|^\s*[.#[][\w-]|::?[\w-]+\(|\b(select|insert|update|delete|create|drop)\s.*\b(from|into|table|set|where)\b/i.test(b)) return false;
+  if (/^[\w$.:/-]+( [\w$.:/-]+)*$/.test(b) && b.split(' ').every((w) => /^[a-z0-9_$.:/-]+$/.test(w)) && /[-_.:/]/.test(b)) return false; // class lists, event lists
+  if (/\b(utf-8|charset|application\/|text\/|Bearer|GMT)\b/i.test(b)) return false;
   return true;
 }
 
 // Texts, numeric attributes and form routes in an HTML fragment that starts at `base` in the file.
-function htmlFacts(frag, base, add) {
+// `jsx`: the fragment is a whole JS module, so a run is a text only right after an opening tag or right before a
+// closing one; the rest is code between elements.
+function htmlFacts(frag, base, add, jsx = false) {
   const re = /<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1>|<\/?([a-zA-Z][\w-]*)((?:[^<>"']|"[^"]*"|'[^']*')*)>/g;
-  let last = 0; let m;
+  let last = 0; let m; let opened = false;
   const textRun = (a, b) => {
     const piece = frag.slice(a, b);
     const t = norm(decode(piece));
@@ -148,8 +155,11 @@ function htmlFacts(frag, base, add) {
     add('texts', base + a + lead, t);
   };
   while ((m = re.exec(frag))) {
-    textRun(last, m.index);
+    const closing = m[0][1] === '/';
+    if (!jsx || opened || closing) textRun(last, m.index);
     last = re.lastIndex;
+    // `Array<string>` is a type, not a tag
+    opened = !!m[2] && !closing && !m[0].endsWith('/>') && !(jsx && /[\w$)\]]/.test(frag[m.index - 1] || ''));
     if (!m[2]) continue;
     const tag = m[2].toLowerCase(); const attrs = m[3] || '';
     for (const a of attrs.matchAll(/\b(placeholder|title|aria-label|alt|label|value|data-confirm)\s*=\s*("([^"]*)"|'([^']*)')/gi)) {
@@ -164,7 +174,7 @@ function htmlFacts(frag, base, add) {
       if (action) add('routes', base + m.index, `form ${(method ? method[1] : 'GET').toUpperCase()} ${action[1]}`);
     }
   }
-  textRun(last, frag.length);
+  if (!jsx) textRun(last, frag.length);
 }
 
 // The text of a call or parenthesised group starting at `open` (index of "("), cut at the line end.
@@ -357,7 +367,7 @@ function fileFacts(rel, src, lines) {
       const v = norm(unescape(s.raw));
       if (userFacing(v, before)) add('texts', s.start + 1 + (s.raw.length - s.raw.trimStart().length), v);
     }
-    if (/\.(jsx|tsx|vue|svelte)$/i.test(rel)) htmlFacts(masked, 0, (kind, off, text) => { if (kind !== 'texts' || NON_LATIN.test(text) || /\s/.test(text)) add(kind, off, text); });
+    if (/\.(jsx|tsx|vue|svelte)$/i.test(rel)) htmlFacts(masked, 0, (kind, off, text) => { if (kind !== 'texts' || NON_LATIN.test(text) || /\s/.test(text)) add(kind, off, text); }, /\.[jt]sx$/i.test(rel));
   } else if (html) {
     htmlFacts(src, 0, add);
     masked = lex(src, { slashComments: false }).masked; // inline handlers and scripts: strings blanked only
@@ -382,23 +392,26 @@ function readChange(dir) {
   let base = 'HEAD';
   try { git('rev-parse', '--verify', '-q', 'HEAD'); } catch { base = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'; } // no commits yet: against the empty tree
   let diff = '';
-  try { diff = execFileSync('git', ['-C', root, '-c', 'core.quotePath=false', 'diff', base, '--no-color', '--no-ext-diff', '--no-renames', '-U0', '--'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { diff = ''; }
-  let cur = null; let line = 0; const removed = [];
+  try { diff = execFileSync('git', ['-C', root, '-c', 'core.quotePath=false', 'diff', base, '--no-color', '--no-ext-diff', '--no-renames', '-U0', '--src-prefix=a/', '--dst-prefix=b/', '--'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { diff = ''; }
+  // Header lines are read only before the first hunk of a file, so a removed line `-- x` is not taken for one.
+  // Git puts a tab after a name with a space in it.
+  const name = (p) => (p === '/dev/null' ? null : p.replace(/\t$/, '').replace(/^"?[ab]\//, '').replace(/"$/, ''));
+  let cur = null; let old = null; let line = 0; let hunk = false; const removed = new Map();
   for (const l of diff.split('\n')) {
-    if (l.startsWith('+++ ')) {
-      const p = l.slice(4);
-      cur = p === '/dev/null' ? null : p.replace(/^"?b\//, '').replace(/"$/, '');
-      if (cur && !files.has(cur)) files.set(cur, new Set());
+    if (l.startsWith('diff --git ')) { hunk = false; cur = old = null; continue; }
+    if (l.startsWith('@@')) { hunk = true; const m = /\+(\d+)/.exec(l); line = m ? Number(m[1]) : 0; continue; }
+    if (!hunk) {
+      if (l.startsWith('--- ')) old = name(l.slice(4));
+      else if (l.startsWith('+++ ')) { cur = name(l.slice(4)); if (cur && !files.has(cur)) files.set(cur, new Set()); }
       continue;
     }
-    if (l.startsWith('@@')) { const m = /\+(\d+)/.exec(l); line = m ? Number(m[1]) : 0; continue; }
-    if (cur && l.startsWith('+')) files.get(cur).add(line++);
-    else if (l.startsWith('-') && !l.startsWith('--- ')) removed.push(l.slice(1));
+    if (cur && l[0] === '+') files.get(cur).add(line++);
+    else if (old && l[0] === '-') { if (!removed.has(old)) removed.set(old, []); removed.get(old).push(l.slice(1)); }
   }
   let untracked = '';
   try { untracked = execFileSync('git', ['-C', root, '-c', 'core.quotePath=false', 'ls-files', '--others', '--exclude-standard', '-z'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }); } catch {}
   for (const rel of untracked.split('\0').filter(Boolean)) files.set(rel, null);
-  return { root, removed: norm(removed.join('\n')), files: [...files].filter(([rel, lines]) => !skipPath(rel) && (lines === null || lines.size)).map(([rel, lines]) => ({ rel, lines })) };
+  return { root, removed, files: [...files].filter(([rel, lines]) => !skipPath(rel) && (lines === null || lines.size)).map(([rel, lines]) => ({ rel, lines })) };
 }
 
 function collect(dir) {
@@ -412,8 +425,13 @@ function collect(dir) {
     try { facts.push(...fileFacts(rel, buf.toString('utf8'), lines)); } catch {}
   }
   // A text that a removed line already had was on the page before: only its line changed.
-  const old = change.removed;
-  return { facts: facts.filter((f) => f.kind !== 'texts' || !old.includes(f.text)), files: change.files.length };
+  // Whole texts are compared, in any file: a moved text is old, a new text that is part of an old one is new.
+  const old = new Set();
+  for (const [rel, lines] of change.removed) {
+    if (skipPath(rel)) continue;
+    try { for (const f of fileFacts(rel, lines.join('\n'), null)) if (f.kind === 'texts') old.add(f.text); } catch {}
+  }
+  return { facts: facts.filter((f) => f.kind !== 'texts' || !old.has(f.text)), files: change.files.length };
 }
 
 function render({ facts, files }) {
@@ -474,24 +492,34 @@ function uncoveredTexts(md, haystacks) {
   return out;
 }
 
-// All text files under a project, folded, for quote grounding.
+// All text files under a project, folded, for quote grounding. In a git repository the list is git's own (tracked
+// and untracked, ignored left out), so a virtualenv or a build folder cannot use up the cap before the source is read.
 function corpusOf(dirs, { maxFiles = 5000, maxBytes = 40 * 1024 * 1024 } = {}) {
   const parts = []; let files = 0; let bytes = 0;
+  const full = () => files >= maxFiles || bytes >= maxBytes;
+  const read = (p) => {
+    if (/\.(png|jpe?g|gif|webp|ico|pdf|zip|gz|mp4|webm|mov|woff2?|ttf|eot|lock)$/i.test(p)) return;
+    try {
+      const st = fs.statSync(p); if (!st.isFile() || st.size > MAX_FILE) return;
+      const buf = fs.readFileSync(p); if (isBinary(buf)) return;
+      files++; bytes += buf.length; parts.push(unescape(decode(buf.toString('utf8'))));
+    } catch {}
+  };
   const walk = (dir) => {
     let entries; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
     for (const e of entries) {
-      if (files >= maxFiles || bytes >= maxBytes) return;
+      if (full()) return;
       const p = path.join(dir, e.name);
-      if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name)) walk(p); continue; }
-      if (!e.isFile() || /\.(png|jpe?g|gif|webp|ico|pdf|zip|gz|mp4|webm|mov|woff2?|ttf|eot|lock)$/i.test(e.name)) continue;
-      try {
-        const st = fs.statSync(p); if (st.size > MAX_FILE) continue;
-        const buf = fs.readFileSync(p); if (isBinary(buf)) continue;
-        files++; bytes += buf.length; parts.push(unescape(decode(buf.toString('utf8'))));
-      } catch {}
+      if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name)) walk(p); } else if (e.isFile()) read(p);
     }
   };
-  for (const d of dirs) walk(d);
+  for (const d of dirs) {
+    let listed = [];
+    try { listed = execFileSync('git', ['-C', d, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }).split('\0').filter(Boolean); } catch {}
+    // not a repository, or a folder git ignores as a whole (the run's own files): walk it
+    if (!listed.length) { walk(d); continue; }
+    for (const rel of listed) { if (full()) break; if (!rel.split('/').some((x) => SKIP_DIRS.has(x))) read(path.join(d, rel)); }
+  }
   return fold(parts.join('\n'));
 }
 

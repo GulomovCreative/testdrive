@@ -326,6 +326,84 @@ test('--check warns when there are more than 25 steps', async () => {
   assert.doesNotMatch(fine.output(), /warning/);
 });
 
+test('--check warns about an expect with too many things to look at', async () => {
+  const step = (id, expect) => ({ id, do: 'Нажмите «Войти»', expect });
+  const steps = { title: 'T', scenarios: [{ id: 's1', title: 'A', steps: [
+    step('s1-1', '15 строк, в каждой флажок, название и кнопка `Удалить`, сверху `Задача 31`; кнопка `←` недоступна'),
+    step('s1-2', 'Открылся `/tasks` (стр. 1, адрес `/tasks`); в заголовке `Всего: 32`; поле пустое'),
+    step('s1-3', 'Роли в таблице:\n- `Азиз` — `Администратор`, список серый\n- `Ева` — `Редактор`\nЧерез 0,3 с список готов'),
+  ] }] };
+  const r = run(makeRun(steps), '--check');
+  assert.equal(await exitedWithin(r), 0, r.output());
+  assert.match(r.output(), /warning: step s1-1: expect looks like \d+ things/);
+  assert.doesNotMatch(r.output(), /step s1-2:/);
+  assert.doesNotMatch(r.output(), /step s1-3:/);
+});
+
+test('--check warns about a text from inventory.md that no step mentions', async () => {
+  const steps = { title: 'T', scenarios: [{ id: 's1', title: 'A', steps: [
+    { id: 's1-1', do: 'Выберите `Ноутбуки`', expect: '`Найдено: 3`' },
+  ] }] };
+  const dir = makeRun(steps);
+  fs.writeFileSync(path.join(dir, 'inventory.md'), [
+    '- Категории `Ноутбуки`, `Мониторы` → s1-1',
+    '- Счётчик `Найдено: N` (search.js:12) → s1-1',
+    '- Нет обработки ошибок `fetch(url)` → report: Not handled',
+    '- Подсветка через `mark.hit` и `Math.floor` → s1-1',
+  ].join('\n'));
+  const r = run(dir, '--check');
+  assert.equal(await exitedWithin(r), 0, r.output());
+  assert.match(r.output(), /inventory\.md quotes `Мониторы`/);
+  assert.doesNotMatch(r.output(), /`Ноутбуки`|Найдено|fetch|mark\.hit|Math\.floor/);
+});
+
+test('--check warns about facts.md texts no step mentions and quotes that are not in the code', async () => {
+  const steps = { title: 'T', prepared: [{ label: 'Клиент', text: '`Ромашка`' }], scenarios: [{ id: 's1', title: 'A', steps: [
+    { id: 's1-1', do: 'Введите `Отличная статья`', expect: 'Заголовок `Счёт INV-2026-0008`, `Комментарии (5)`; итог `84,75 сум`; `Отличная статья`' },
+    { id: 's1-2', do: 'x', expect: 'Сообщение `Счёт успешно оплачен`, клиент `Ромашка`' },
+    { id: 's1-3', do: 'x', expect: 'Видно «Корзина пуста»' },
+  ] }] };
+  const dir = makeRun(steps);
+  const project = path.resolve(dir, '..', '..');
+  fs.writeFileSync(path.join(project, 'page.js'), "h1.textContent = `Счёт ${inv.number}`;\nc.textContent = `Комментарии (${n})`;\nconst money = (n) => n + ' сум';\nbox.innerHTML = '<p>Корзина пуста</p>';\n");
+  fs.mkdirSync(path.join(project, 'node_modules'));
+  fs.writeFileSync(path.join(project, 'node_modules', 'x.js'), "'Счёт успешно оплачен'");
+  fs.writeFileSync(path.join(dir, 'facts.md'), [
+    '- page.js:4 — texts: `Корзина пуста`',
+    '- page.js:5 — texts: `Не больше ${MAX} строк за раз`',
+    '- page.js:6 — texts: `Нет доступа`',
+    '- page.js:7 — limits: `MAX = 20`',
+  ].join('\n'));
+  fs.writeFileSync(path.join(dir, 'report.txt'), 'Not settled:\n- page.js:6 — `Нет доступа` не проверить без второй роли\n');
+  const r = run(dir, '--check');
+  assert.equal(await exitedWithin(r), 0, r.output());
+  assert.match(r.output(), /^testdrive: warning: facts\.md: `Не больше \$\{MAX\} строк за раз` \(page\.js:5\) is in the change but no step, inventory line or report line mentions it$/m);
+  assert.match(r.output(), /^testdrive: warning: step s1-2: quoted `Счёт успешно оплачен` is not in the code; copy page texts exactly$/m);
+  assert.doesNotMatch(r.output(), /Корзина пуста|Нет доступа|MAX = 20|INV-2026|Комментарии|сум`|Отличная|Ромашка|s1-1|s1-3/);
+});
+
+test('--check warns about an English quote that is not in the code', async () => {
+  const steps = { title: 'T', scenarios: [{ id: 's1', title: 'A', steps: [
+    { id: 's1-1', do: 'Open the cart', expect: '`Your cart is empty`; button `Checkout` is disabled' },
+    { id: 's1-2', do: 'x', expect: 'Message `Order placed successfully`' },
+  ] }] };
+  const dir = makeRun(steps);
+  fs.writeFileSync(path.join(path.resolve(dir, '..', '..'), 'cart.js'), "box.innerHTML = '<p>Your cart is empty</p><button disabled>Checkout</button>';\n");
+  const r = run(dir, '--check');
+  assert.equal(await exitedWithin(r), 0, r.output());
+  assert.match(r.output(), /^testdrive: warning: step s1-2: quoted `Order placed successfully` is not in the code/m);
+  assert.doesNotMatch(r.output(), /s1-1/);
+});
+
+test('--check without facts.md and outside a project adds no facts warnings', async () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'td-')), RUN);
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'steps.json'), JSON.stringify({ title: 'T', scenarios: [{ id: 's1', title: 'A', steps: [{ id: 's1-1', do: 'x', expect: '`Выдуманный текст`' }] }] }));
+  const r = run(dir, '--check');
+  assert.equal(await exitedWithin(r), 0, r.output());
+  assert.doesNotMatch(r.output(), /warning/);
+});
+
 test('the shipped fixture passes --check', async () => {
   const r = run(path.join(__dirname, 'fixture'), '--check');
   assert.equal(await exitedWithin(r), 0, r.output());

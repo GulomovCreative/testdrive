@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Serves a testdrive run: page.html, steps.json, results.json, media/ and prepared files/. Exits on finish; --check only validates steps.json.
+// Serves a testdrive run: page.html, steps.json, results.json, media/ and prepared files/. Exits on finish;
+// --check only validates steps.json and prints warnings about steps that are likely wrong or missing.
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -70,6 +71,71 @@ if (process.argv.includes('--check')) {
   const count = steps.scenarios.reduce((n, sc) => n + sc.steps.length, 0);
   console.log(`testdrive: ok, ${steps.scenarios.length} scenarios, ${count} steps`);
   if (count > 25) console.log(`testdrive: warning: ${count} steps; a person tires after about 25, so merge or cut the least useful`);
+  // A rough count of the things an expect asks the person to look at: clauses split by `;`, sentence ends and commas,
+  // ignoring text in backticks, quotes and brackets and commas inside numbers. A `- ` list counts as one thing,
+  // together with the line ending in `:` that introduces it. Five or more almost always means more than three.
+  const things = (text) => {
+    let n = 0; let list = false; let intro = false;
+    for (const line of String(text).split('\n')) {
+      if (/^\s*- /.test(line)) { if (!list && !intro) n++; list = true; intro = false; continue; }
+      list = false;
+      const bare = line.replace(/`[^`]*`/g, 'X').replace(/«[^»]*»/g, 'X').replace(/\([^)]*\)/g, '').replace(/(\d),(\d)/g, '$1$2');
+      n += bare.split(/;|[.!?](?=\s)|,/).filter((p) => p.trim()).length;
+      intro = /:\s*$/.test(line);
+    }
+    return n;
+  };
+  for (const sc of steps.scenarios) for (const st of sc.steps) {
+    const n = things(st.expect);
+    if (n >= 5) console.log(`testdrive: warning: step ${st.id}: expect looks like ${n} things to check; keep at most three (split the step or drop the least useful)`);
+  }
+  // inventory.md lines that point to steps: a quoted page text that no step mentions was most likely dropped.
+  // Placeholders (N, M, X, …, ДД.ММ) and code (brackets, operators, file names) are skipped.
+  const inventory = path.join(runDir, 'inventory.md');
+  if (fs.existsSync(inventory)) {
+    const all = JSON.stringify(steps.scenarios);
+    const code = /[(){}[\]=<>$|\\]|\.(js|ts|css|html|json)\b|:\d|^[.#]|^\/|^[a-z]+[A-Z_]|^[a-z_]+$|^\w+(\.\w+)+$|^[a-z-]+: |\s[.#]\w/;
+    const placeholder = /(^|[^\p{L}])(N|M|X|K|ДД|ММ|ГГГГ|ЧЧ|HH|MM|YYYY|DD)([^\p{L}]|$)|…|\.\.\./u;
+    const seen = new Set();
+    for (const line of fs.readFileSync(inventory, 'utf8').split('\n')) {
+      const arrow = line.indexOf('→');
+      if (arrow < 0 || !/\bs\d+-\d+/.test(line.slice(arrow))) continue;
+      for (const m of line.slice(0, arrow).matchAll(/`([^`]+)`/g)) {
+        const text = m[1].trim();
+        if (!/\p{L}{2}/u.test(text) || code.test(text) || placeholder.test(text) || seen.has(text)) continue;
+        seen.add(text);
+        if (!all.includes(JSON.stringify(text).slice(1, -1))) console.log(`testdrive: warning: inventory.md quotes \`${text}\` and points to a step, but no step mentions it; add it to that step or point the line to the report`);
+      }
+    }
+  }
+  // facts.md (from facts.js) and quote grounding: warnings only, and a broken helper must not break --check.
+  try {
+    const facts = require('./facts.js');
+    const read = (f) => { try { return fs.readFileSync(path.join(runDir, f), 'utf8'); } catch { return ''; } };
+    const report = read('report.txt');
+    const factsMd = read('facts.md');
+    if (factsMd) {
+      const missed = facts.uncoveredTexts(factsMd, [...facts.stringsOf(steps), read('inventory.md'), report]);
+      for (const f of missed.slice(0, 15)) console.log(`testdrive: warning: facts.md: \`${f.text}\` (${f.file}:${f.line}) is in the change but no step, inventory line or report line mentions it`);
+      if (missed.length > 15) console.log(`testdrive: warning: facts.md: ${missed.length - 15} more texts like these`);
+    }
+    // A quote in an expect must be a text the page can show: from the code, the stored data, or what the steps type in.
+    let project = null;
+    for (let d = path.dirname(runDir); d !== path.dirname(d); d = path.dirname(d)) {
+      if (path.basename(d) !== '.testdrive' && fs.existsSync(path.join(d, '.testdrive'))) { project = d; break; }
+    }
+    if (project) {
+      const extra = [report];
+      for (const sc of steps.scenarios) for (const st of sc.steps) extra.push(st.do || '');
+      for (const p of steps.prepared || []) extra.push(p.label || '', p.text || '');
+      const corpus = facts.corpusOf([project, path.join(runDir, 'files')]);
+      const bad = facts.ungroundedQuotes(steps, corpus, extra.join('\n'));
+      for (const q of bad.slice(0, 15)) console.log(`testdrive: warning: step ${q.id}: quoted \`${q.text}\` is not in the code; copy page texts exactly`);
+      if (bad.length > 15) console.log(`testdrive: warning: ${bad.length - 15} more quotes not in the code`);
+    }
+  } catch (e) {
+    console.log(`testdrive: warning: facts check skipped (${e && e.message})`);
+  }
   process.exit(0);
 }
 

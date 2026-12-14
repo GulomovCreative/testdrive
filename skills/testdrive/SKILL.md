@@ -2,7 +2,7 @@
 name: testdrive
 description: Manual end-to-end check of the feature built in this session. Prepares the stand and test data, writes test steps grouped by scenario (edge cases included), opens a local page where the user marks each step as working, working with issues or broken, comments and attaches screenshots and videos, then brings the results back into this session. Use when the user wants to test, try out or verify a feature by hand.
 argument-hint: "[focus] | recheck [run] | resume [run] | collect [run]"
-allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/server.js":*), Bash(node --version)
+allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/server.js":*), Bash(node "${CLAUDE_SKILL_DIR}/facts.js":*), Bash(node --version)
 ---
 
 # testdrive
@@ -34,9 +34,11 @@ The person only checks. Everything a machine can do before the check — startin
    - what is running: addresses, logins, how the data is reached (database, API, console command);
    - "Read `${CLAUDE_SKILL_DIR}/steps-guide.md` first and follow it."
 
-   The helper prepares the data and files, writes `steps.json`, checks it and returns a short report. Without an Agent tool, follow `${CLAUDE_SKILL_DIR}/steps-guide.md` yourself.
+   The helper takes stock of the change (`facts.md` and `inventory.md` in the run folder), prepares the data and files, writes `steps.json`, checks it and returns a short report (also saved as `report.txt`). Without an Agent tool, follow `${CLAUDE_SKILL_DIR}/steps-guide.md` yourself.
 
-   When it returns, check the result yourself: `node "${CLAUDE_SKILL_DIR}/server.js" "<absolute run dir>" --check`. If that fails or the report starts with `testdrive: failed`, give the helper the error once more; if it still fails, show the error and stop. A `warning` line about the step count: ask the helper once to trim (not in a recheck, whose steps are all needed); if it still warns, go on.
+   When it returns, make sure the run folder has `facts.md` (texts, limits, branches and routes of the diff, with `file:line`; the helper's guide makes it). If it is missing, make it: `node "${CLAUDE_SKILL_DIR}/facts.js" "<project root>" "<absolute run dir>"`. Then check the result yourself: `node "${CLAUDE_SKILL_DIR}/server.js" "<absolute run dir>" --check`. If that fails or the report starts with `testdrive: failed`, give the helper the error once more; if it still fails, show the error and stop. A `warning` line about the step count: ask the helper once to trim (not in a recheck, whose steps are all needed); if it still warns, go on.
+
+   **Then have a second helper review the steps**, in a fresh context, so it does not share the first helper's blind spots. Use the Agent tool (general-purpose, foreground) with the same run folder, the same lines on what was built, the language and what is running, and "Read `${CLAUDE_SKILL_DIR}/review-guide.md` first and follow it." It writes down what a complete check must show from the code and `facts.md` before it reads the steps, tests every claim against the code, fixes `steps.json` in place and returns `testdrive review: N fixes`. Skip it in a recheck. Run `--check` again after it; if the review broke the file, give the reviewer the error once, and if it still fails, go on with the first helper's file (the reviewer keeps it as `steps.before-review.json` in the run folder: copy it back to `steps.json`).
 
    Then make sure what `prepared` promises still works, since preparing data can restart or reconfigure things: every address answers, and every login signs in the way the browser does it, with the same request its sign-in form sends and an `Origin: <app address>` header, for each app address that uses it (a request without `Origin` passes even when the browser would be refused).
    - Broken in the stand's setup (a config, a restarted service): fix it once, add the fix to `restore` if it changed a file or setting, tell the user what you changed, and check again.
@@ -46,7 +48,7 @@ The person only checks. Everything a machine can do before the check — startin
    `node "${CLAUDE_SKILL_DIR}/server.js" "<absolute run dir>"` (keep both quotes: either path may contain spaces)
    It prints `testdrive: http://127.0.0.1:<port>/` and opens the page in the browser in the background. Read the task output until that line appears, then stop reading it.
 
-5. **Tell the user in one or two lines:** the URL, how many scenarios and steps, what you prepared (stand address, data), any question the helper could not settle from the code, and that results will come back here by themselves when they press Finish. Then end your turn. Do not poll, sleep or read the output again.
+5. **Tell the user in one or two lines:** the URL, how many scenarios and steps, what you prepared (stand address, data), likely bugs the helpers found in the code (from `report.txt`) and any question they could not settle from it, and that results will come back here by themselves when they press Finish. Then end your turn. Do not poll, sleep or read the output again.
 
 6. **When a background command ends:**
    - the testdrive server, exit code 0 and `testdrive: finished <path>`: put back what `restore` in `steps.json` lists, then create an empty `restored` file in the run folder, then write the [Summary](#summary). Leave the stand running so fixes can be checked on it, and say how to stop it;

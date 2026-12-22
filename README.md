@@ -30,12 +30,12 @@ Some bugs only show up when a person clicks through the feature, after the tests
 ## How it works
 
 1. Run `/testdrive` in the session where you built the feature.
-2. Claude reads the session and the diff, brings up the stand, creates test users and files, and writes steps grouped by scenario, edge cases included.
+2. Claude reads the session and the diff, brings up the stand, creates test users and files, and writes the steps: a tour of everything new or changed in the interface. With `/testdrive full` it writes test scenarios instead, edge cases included.
 3. A page opens in your browser. You go through the steps and mark each one as Works, With issues or Broken, adding comments, screenshots and videos where they help.
 4. You press Finish, and the results come back into the same session. Claude looks at your screenshots, sums up what failed and proposes fixes.
 5. After the fixes, `/testdrive recheck` repeats only the steps that failed, with what you saw last time next to each.
 
-Drafts and data commands run in a helper agent, so your session stays readable. A second helper then reviews the steps against the code before the page opens; see [docs/accuracy.md](docs/accuracy.md).
+Drafts and data commands run in a helper agent, so your session stays readable. In a full check a second helper then reviews the steps against the code before the page opens; see [docs/accuracy.md](docs/accuracy.md).
 
 ## Install
 
@@ -55,13 +55,16 @@ claude plugin install testdrive@testdrive
 
 | Command | What it does |
 |---|---|
-| `/testdrive` | New run for what was built in this session |
-| `/testdrive only the checkout form` | New run limited to a part of it |
+| `/testdrive` | A tour: steps that show you everything new or changed in the interface. If the change has nothing to look at, it says so |
+| `/testdrive only the checkout form` | A tour limited to a part of it |
+| `/testdrive full` | A full check: test scenarios with edge cases. Add a few words to limit it, as above |
 | `/testdrive recheck` | After fixes, repeat the steps that were broken or had issues in the latest finished run, with what you saw last time next to each |
 | `/testdrive resume` | Reopen the latest unfinished run (also from a new session) |
 | `/testdrive collect` | Summarize the latest run from disk, finished or not |
 
 The command's full name is `/testdrive:testdrive`; typing `/testdrive` finds it.
+
+Before 0.8 a plain `/testdrive` ran the full check. That is now `/testdrive full`.
 
 ## The page
 
@@ -75,6 +78,10 @@ The command's full name is `/testdrive:testdrive`; typing `/testdrive` finds it.
 - To attach a file, use the button, drop it on a step or paste it from the clipboard. The general notes at the end take files the same way; a paste goes to them when you used them last. Click a screenshot or video to open it full screen. `←`/`→` page through every attachment, last time's included, and `Esc` closes the viewer.
 - Everything is saved to the run folder as you go and to the browser's storage, so a reload loses nothing except a file still uploading. If the session was closed, run `/testdrive resume` and keep going. Finish waits for uploads to complete.
 - Light and dark themes follow the system. The interface follows the browser's language (English or Russian). Both can be switched in the bottom bar and are remembered.
+
+### In the side panel
+
+In Chrome and Edge the checklist can sit next to the page you are checking. Clone this repository, open `chrome://extensions`, turn on Developer mode, press Load unpacked and pick the `extension/` folder. Pin testdrive from the Extensions menu (the puzzle piece). Once a run's page is open in a tab, press its icon in the toolbar: the side panel shows the same checklist and stays there as you move between tabs, with progress and Finish at the bottom. A run started or resumed later replaces it by itself. The tab and the panel stay in sync: a mark made in one shows up in the other.
 
 ## Where runs live
 
@@ -93,7 +100,7 @@ Runs are stored in the project under test and are kept out of git:
 
 ## Privacy
 
-Everything stays on your machine. The page is served by a small Node server (`skills/testdrive/server.js`, built-in modules only) bound to `127.0.0.1`, and the plugin sends nothing anywhere. Your results reach Claude the same way the rest of your session does.
+Everything stays on your machine. The page is served by a small Node server (`skills/testdrive/server.js`, built-in modules only) bound to `127.0.0.1`, and the plugin sends nothing anywhere. The optional extension can read pages on `127.0.0.1` and `localhost` only, and only asks tabs titled testdrive which run they show. Your results reach Claude the same way the rest of your session does.
 
 ## How results get back
 
@@ -104,7 +111,7 @@ The browser opens without taking focus where the system allows it: `open -g` on 
 ## Development
 
 ```sh
-node --test skills/testdrive/
+node --test skills/testdrive/ extension/
 ```
 
 `skills/testdrive/fixture/` is a sample run for trying the page by hand:

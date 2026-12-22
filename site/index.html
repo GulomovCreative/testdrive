@@ -199,7 +199,7 @@ footer { margin-top: clamp(4rem, 8vw, 7rem); padding-top: 1.5rem; border-top: 1p
           <div class="art chip"><span class="o">&gt;</span>/testdrive only the sign-in form</div></div>
       </li>
       <li class="claude">
-        <div class="body"><span class="who">Claude</span><h3>Claude prepares the run</h3><p>It reads the session and the diff, starts the stand, creates test users and files, and writes steps grouped by scenario, edge cases included.</p>
+        <div class="body"><span class="who">Claude</span><h3>Claude prepares the run</h3><p>It reads the session and the diff, starts the stand, creates test users and files, and writes the steps: a tour of everything new in the interface, or with <code>/testdrive full</code> test scenarios, edge cases included.</p>
           <div class="art prep"><div><span>Stand</span><code>localhost:3000</code></div><div><span>Login</span><code>test@example.com</code></div><div><span>File</span>bad-logins.txt</div></div></div>
         <span class="num" aria-hidden="true">2</span>
       </li>
@@ -231,7 +231,7 @@ footer { margin-top: clamp(4rem, 8vw, 7rem); padding-top: 1.5rem; border-top: 1p
       <div class="shot"><img src="images/hero-light.png" width="2560" height="1720" loading="lazy" alt="The run page: a step marked With issues, with a comment and an attached screenshot"></div>
       <dl class="facts">
         <div><dt>Prepared for you</dt><dd>Addresses, logins and files to download. Before the page opens, Claude checks that every login actually signs in.</dd></div>
-        <div><dt>Edge cases included</dt><dd>Empty fields, wrong input, double clicks, narrow screens and permissions get their own steps, ordered as one walk through the app.</dd></div>
+        <div><dt>Edge cases in a full check</dt><dd>With <code>/testdrive full</code>, empty fields, wrong input, double clicks, narrow screens and permissions get their own steps, ordered as one walk through the app.</dd></div>
         <div><dt>Keyboard first</dt><dd><code>j</code>/<code>k</code> to move, <code>1</code> <code>2</code> <code>3</code> to mark, <code>c</code> to comment. The keys work on non-Latin layouts too.</dd></div>
         <div><dt>Screenshots and video</dt><dd>Attach with a button, drop a file on a step or on the general notes, or paste from the clipboard. Click an attachment to page through all of them full screen.</dd></div>
         <div><dt>Saved as you go</dt><dd>Results go to the run folder and the browser after every change. If the session closes, <code>/testdrive resume</code> reopens the run.</dd></div>

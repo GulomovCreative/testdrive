@@ -6,7 +6,7 @@ Your prompt gives you the run folder, what was built and why, the focus, the lan
 
 ## 1. Read the change and take stock of it
 
-`git diff HEAD` (no commits yet: `git diff` and `git diff --cached`), new untracked files of the feature (`git status --short`), and the code they touch: the handlers the new pages call, the shared code that answers (layout, sign-in, errors). Understand what a user of this feature can now do, and what can go wrong.
+`git diff HEAD` (no commits yet: `git diff` and `git diff --cached`; if your prompt names a base commit: `git diff <base>`, which includes what is not committed yet), new untracked files of the feature (`git status --short`), and the code they touch: the handlers the new pages call, the shared code that answers (layout, sign-in, errors). Understand what a user of this feature can now do, and what can go wrong.
 
 Start with the facts a program can find: `node "<facts.js>" "<project root>" "<run folder>"` (`facts.js` is next to this guide). It writes `<run folder>/facts.md`: every user-facing text, limit, comparison, rounding call, status or error code, UI state effect (`disabled`, `hidden`, `value = ''`, `confirm`, `beforeunload`), branch and route in the diff, with `file:line`. It matches patterns, so it is where your stock list starts, not all of it: read the code around each line and add what it missed. If it fails, say so in your report and take stock by hand.
 
@@ -113,7 +113,7 @@ Rules for steps:
 If your prompt names a source run, you are repeating some of its steps after fixes. Sections 2–4 still apply, with these differences:
 
 - Instead of section 1, read the source `steps.json` and `results.json`, and the commits or changes made since then for the fixes.
-- Keep only the steps your prompt lists, with their scenario, `id`, `do`, `expect` and `url`. Rewrite a step only where the fix changed the flow it describes. Keep the source order unless it sends the person back and forth; then reorder scenarios, and steps within a scenario, by the walk rules in section 3; a step never moves to another scenario. If a kept step changes something later kept steps depend on and the step that changed it back was not kept, the next kept step's `do` starts by changing it back. Drop scenarios left with no steps. `title` is the source title marked as a recheck, in the steps' language; `summary` says what was fixed since the source run.
+- Keep only the steps your prompt lists, with their scenario, `id`, `do`, `expect` and `url`. Rewrite a step only where the fix changed the flow it describes. Keep the source order unless it sends the person back and forth; then reorder scenarios, and steps within a scenario, by the walk rules in section 3; a step never moves to another scenario. If a kept step changes something later kept steps depend on and the step that changed it back was not kept, the next kept step's `do` starts by changing it back. Drop scenarios left with no steps. Copy the source's `"tour": true` if it has it. `title` is the source title marked as a recheck, in the steps' language; `summary` says what was fixed since the source run.
 - Prepare the data again: the source's `restore`, and its `cleanup` if the user agreed, were applied after it finished, so settings may be back and records gone. Reuse what is still there; copy the source `files/` your steps still need.
 - For each kept step, copy its media from `<source>/media/` into `<run folder>/files/` and add what was seen before:
 

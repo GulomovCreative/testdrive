@@ -10,6 +10,7 @@
   (() => {
     const t = localStorage.getItem('testdrive:theme');
     if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+    if (window.top !== window) document.documentElement.classList.add('panel'); // only the browser extension's side panel may frame the page
   })();
 </script>
 <style>
@@ -18,7 +19,7 @@
   --background: #f4f3ef; --dots: rgb(21 25 29 / .1); --foreground: #33393f; --heading: #15191d; --card: #fff; --raised: #fff;
   --muted: #eceae4; --muted-foreground: #626a73; --faint: #9aa1a9;
   --border: rgb(20 26 33 / .09); --border-strong: #e2dfd8; --input: #d6d3cb; --rail: #dcd9d1;
-  --primary: #15191d; --ink: #15191d; --ink-foreground: #fff; --accent: #ff7a2f; --accent-foreground: #160a02;
+  --primary: #15191d; --ink: #15191d; --ink-foreground: #fff; --accent: #ff7a2f; --accent-foreground: #fff;
   --active: rgb(31 41 51 / .03); --pressed: #fff;
   --success: #2fb344; --success-soft: #e6f4e8; --success-text: #24883a;
   --warning: #f59f00; --warning-soft: #fdf3e0; --warning-text: #a86c00;
@@ -77,20 +78,20 @@ svg.i { width: 1rem; height: 1rem; flex-shrink: 0; fill: none; stroke: currentCo
 .banner.on { display: block; }
 .banner .container { display: flex; gap: .5rem; align-items: center; padding-top: .625rem; padding-bottom: .625rem; font-weight: 500; }
 
-/* Buttons: pills; the primary one is solid orange, outline ones sit on the card */
+/* Buttons: pills; outline ones sit on the card, the ink one is solid */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; height: 2.25rem; padding: 0 .875rem;
   border: 1px solid transparent; border-radius: 99px; font-weight: 500; white-space: nowrap; text-decoration: none;
   transition: background-color .15s, border-color .15s, box-shadow .15s; }
 .btn:has(> svg:first-child) { padding-left: .75rem; }
-.btn-primary { background: var(--accent); color: var(--accent-foreground); border: 0; padding: 0 1.125rem; font-weight: 600; }
-.btn-primary:has(> svg:first-child) { padding-left: .875rem; }
-.btn-primary svg.i { width: .9375rem; height: .9375rem; stroke-width: 1.75; }
-.btn-primary:hover { background: color-mix(in srgb, var(--accent) 86%, #fff); }
-.btn-primary:active { background: color-mix(in srgb, var(--accent) 88%, #000); }
-.btn-primary.armed { background: var(--error); color: #fff; }
-.btn-primary.armed:hover { background: color-mix(in srgb, var(--error) 88%, black); }
 .btn-outline { background: var(--card); color: var(--foreground); border-color: var(--input); box-shadow: 0 1px 2px 0 rgb(0 0 0 / .05); }
 .btn-outline:hover { background: var(--muted); border-color: var(--border-strong); }
+/* Finish: solid ink, dark in the light theme and light in the dark one */
+.btn-ink { background: var(--ink); color: var(--ink-foreground); border: 0; padding: 0 1.125rem; font-weight: 600; }
+.btn-ink:has(> svg:first-child) { padding-left: .875rem; }
+.btn-ink:hover { background: color-mix(in srgb, var(--ink) 86%, var(--card)); }
+/* Finish asks for a second press when steps are left without a status */
+.btn.armed { background: var(--error); color: #fff; border-color: transparent; }
+.btn.armed:hover { background: color-mix(in srgb, var(--error) 88%, black); border-color: transparent; }
 .btn-sm { height: 2rem; padding: 0 .75rem; gap: .375rem; font-size: .75rem; }
 .btn-sm:has(> svg:first-child) { padding-left: .625rem; }
 .btn-icon, .btn-icon:has(> svg:first-child) { width: 2.25rem; padding: 0; }
@@ -163,7 +164,8 @@ h1 { margin: 0; color: var(--heading); font-size: 2.5rem; line-height: 2.75rem; 
 .step[data-status=skip]:not(.active) .node { background: var(--card); color: var(--faint); }
 .step.active { background: var(--active); }
 .step.active .row:hover { background: none; }
-.step.active .do-line { white-space: normal; color: var(--heading); font-weight: 500; font-size: .9375rem; }
+/* 1.3125rem lines; the padding keeps the first one level with the 1.5rem number */
+.step.active .do-line { white-space: normal; color: var(--heading); font-weight: 500; font-size: .9375rem; line-height: 1.3125rem; padding: .09375rem 0; }
 .body { display: none; padding: 0 1.25rem 1.25rem 3.75rem; }
 .step.active .body { display: block; }
 /* The expected result is plain text, not a box of its own: the open step already sits inside a card. */
@@ -187,8 +189,8 @@ code { font: .8125rem/1.25rem ui-monospace, SFMono-Regular, Menlo, Consolas, mon
 .seg kbd { font: 500 .6875rem/1rem ui-monospace, monospace; color: var(--faint); }
 .seg .dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--c); }
 .seg[aria-pressed=true] { background: var(--c); color: #fff; }
-/* White is unreadable on the green, the amber and the light theme's grey. */
-.seg:is(.pass, .issue)[aria-pressed=true], html:not(.dark) .seg.skip[aria-pressed=true] { color: #15191d; }
+/* White is unreadable on the amber and the light theme's grey. */
+.seg.issue[aria-pressed=true], html:not(.dark) .seg.skip[aria-pressed=true] { color: #15191d; }
 .seg[aria-pressed=true] :is(.dot, kbd) { background: none; color: inherit; opacity: .75; }
 .seg[aria-pressed=true] .dot { background: currentColor; }
 
@@ -300,6 +302,7 @@ body.finished .top-progress, body.finished #finish { display: none; }
 .toast-bar span { display: block; height: 100%; background: var(--accent); transition: width .3s ease-out; }
 
 @media (max-width: 40rem) {
+  html { scrollbar-width: thin; scrollbar-color: var(--input) transparent; }
   .container { padding: 0 1rem; }
   .toasts { left: 1rem; right: 1rem; align-items: stretch; }
   .page-head { padding: 1.75rem 0 1.5rem; }
@@ -316,12 +319,34 @@ body.finished .top-progress, body.finished #finish { display: none; }
   .topbar .container { gap: .5rem; }
   .keys { display: none; } /* key hints are useless on a phone; theme and language stay */
 }
-/* Too narrow for four in a row: two rows of two, each with its dividing lines. */
-@media (max-width: 24rem) {
-  .segmented { display: grid; grid-template-columns: 1fr 1fr; }
-  .seg { justify-content: center; }
+/* The four statuses may not fit in a row (the Russian labels are the longest): always two rows of two, never a ragged wrap. */
+@media (max-width: 44rem) {
+  .segmented { display: grid; grid-template-columns: 1fr 1fr; max-width: 24rem; }
+  .seg { justify-content: center; padding: 0 .375rem; }
+  .seg:nth-child(odd):not(:focus-visible) { box-shadow: none; }
   .seg:nth-child(n+3) { border-top: 1px solid var(--border); }
 }
+@media (max-width: 24rem) {
+  .seg { gap: .375rem; }
+  .notes textarea { min-height: 6rem; }
+  /* Icon only (the label stays for screen readers), so an address keeps to one line */
+  .prep-row .btn-sm, .prep-row .btn-sm:has(> svg:first-child) { width: 2rem; padding: 0; gap: 0; font-size: 0; }
+}
+/* In the side panel the browser's own strip above already shows the logo and the name: the bar goes to the bottom
+   and keeps only progress and Finish. The language and theme end the page. */
+.panel .topbar { top: auto; bottom: 0; border-bottom: 0; border-top: 1px solid var(--border); }
+.panel :is(.brand, .topbar .run, .topbar .spacer) { display: none; }
+.panel .top-progress { flex: 1; min-width: 0; }
+.panel #top-count { flex-shrink: 0; }
+.panel .top-progress .strip { display: flex; flex: 1; width: auto; min-width: 0; gap: 1px; overflow: hidden; }
+.panel #finish { flex-shrink: 0; }
+.panel .top-progress:has(~ #finish.armed) { display: none; } /* the question needs the whole bar */
+.panel #finish.armed { flex: 1; }
+.panel footer { position: static; background: none; backdrop-filter: none; border: 0; }
+.panel .step { scroll-margin: 1rem 0 4.5rem; }
+.panel .toasts { top: 1rem; }
+.panel .done-screen { min-height: 100vh; }
+.panel body.finished .topbar { display: none; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 <style>/* Inter Tight (latin, cyrillic), variable 400–700. Copyright 2016 The Inter Project Authors. SIL Open Font License 1.1 */
@@ -355,7 +380,7 @@ body.finished .top-progress, body.finished #finish { display: none; }
     <span class="run" id="run-name"></span>
     <span class="spacer"></span>
     <div class="top-progress"><span class="tabular" id="top-count"></span><div class="strip" id="top-strip" aria-hidden="true"></div></div>
-    <button class="btn btn-primary" id="finish" type="button"><svg class="i"><use href="#i-flag"/></svg><span id="finish-text"></span></button>
+    <button class="btn btn-ink" id="finish" type="button"><svg class="i"><use href="#i-flag"/></svg><span id="finish-text"></span></button>
   </div>
 </header>
 <div class="banner" id="banner"><div class="container"><svg class="i"><use href="#i-alert"/></svg><span id="banner-text"></span></div></div>
@@ -404,7 +429,7 @@ const STRINGS = {
     uploadFailed: 'Файл не загрузился', uploading: 'Загружаю файл', attached: 'Файл прикреплён', copied: 'Скопировано',
     reconnected: 'Связь с сервером восстановлена', savedAgain: 'Изменения снова сохраняются',
     saveFailed: 'Сервер не смог сохранить изменения, пока они только в браузере', finishFailed: 'Не удалось завершить: сервер не сохранил результаты', close: 'Закрыть', loadFailed: 'Не удалось загрузить прогон: ',
-    waitUploads: 'Дождитесь загрузки файлов', done: 'Готово', doneText: 'Результаты отправлены в сессию. Вкладку можно закрыть.', copy: 'Скопировать',
+    waitUploads: 'Дождитесь загрузки файлов', done: 'Готово', doneText: 'Результаты отправлены в сессию. Страницу можно закрыть.', copy: 'Скопировать',
     keys: [['j k', 'шаг'], ['1 2 3', 'статус'], ['s', 'пропустить'], ['c', 'комментарий'], ['o', 'открыть ссылку'], ['Esc', 'выйти из поля'], ['Ctrl+Enter', 'следующий шаг']],
   },
   en: {
@@ -419,7 +444,7 @@ const STRINGS = {
     uploadFailed: 'Upload failed', uploading: 'Uploading file', attached: 'File attached', copied: 'Copied',
     reconnected: 'Connection to the server restored', savedAgain: 'Saving works again',
     saveFailed: 'The server could not save your changes; for now they are only in the browser', finishFailed: 'Could not finish: the server did not save the results', close: 'Close', loadFailed: 'Could not load the run: ',
-    waitUploads: 'Wait until the files finish uploading', done: 'Done', doneText: 'Results are back in the session. You can close this tab.', copy: 'Copy',
+    waitUploads: 'Wait until the files finish uploading', done: 'Done', doneText: 'Results are back in the session. You can close this page.', copy: 'Copy',
     keys: [['j k', 'step'], ['1 2 3', 'status'], ['s', 'skip'], ['c', 'comment'], ['o', 'open link'], ['Esc', 'leave field'], ['Ctrl+Enter', 'next step']],
   },
 };
@@ -430,9 +455,10 @@ const STATUS_ICON = { pass: 'check', issue: 'bang', fail: 'x', skip: 'minus' };
 const KEY_STATUS = { 1: 'pass', 2: 'issue', 3: 'fail', s: 'skip' };
 const NS = 'http://www.w3.org/2000/svg';
 const $ = (id) => document.getElementById(id);
+if (document.documentElement.classList.contains('panel')) document.querySelector('footer').after(document.querySelector('.topbar')); // moved, not reordered in CSS: Tab follows the eye
 const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : null); // no javascript: or file: links from steps.json
 
-let localNewer = false, runName, steps, order = [], results, activeId, saveTimer, retryTimer, offline = false, foreign = false, finishArmed = false, uploading = 0;
+let localNewer = false, runName, steps, order = [], results, activeId, saveTimer, retryTimer, offline = false, foreign = false, finishArmed = false;
 const els = {}; // step id -> { root, node, index, tag, buttons, comment, media }
 let notesMedia; // the general notes' attachment strip; in mediaOf, setMedia, paintMedia, attachRow, acceptDrops and upload a null id means the notes
 let notesLast = false; // the last click or focus was inside the general notes, so a paste belongs to them
@@ -740,7 +766,8 @@ function setStatus(id, s, fromClick) {
   else els[id].comment.focus();
 }
 
-// --- saving: localStorage at once, server debounced; the newer updatedAt wins on load
+// --- saving: localStorage at once, server debounced; the newer updatedAt wins on load; other open copies of the run
+// pick each save up in the storage listener below
 const storeKey = () => 'testdrive:' + runName;
 function changed() {
   results.finished = false;
@@ -786,7 +813,11 @@ function setBanner(kind, detail = '') {
   if (offline || saveFailing) retryTimer = setInterval(flush, 3000);
 }
 
-async function upload(id, file) {
+// Held while a file is on its way, so Finish can wait for it in every open copy; the browser drops it when a tab closes.
+const uploadLock = () => storeKey() + ':upload';
+const upload = (id, file) => navigator.locks.request(uploadLock(), { mode: 'shared' }, () => sendFile(id, file));
+
+async function sendFile(id, file) {
   if (offline || foreign) return setBanner(foreign ? 'foreign' : 'offline');
   const fromName = /\.([\w]{1,8})$/.exec(file.name || '');
   const ext = (fromName ? fromName[1] : (file.type.split('/')[1] || 'bin').replace(/^x-/, '').replace(/\W/g, '')).toLowerCase();
@@ -794,15 +825,12 @@ async function upload(id, file) {
   const label = file.name || name;
   const tid = toast('default', T.uploading, { description: label, progress: 0, duration: Infinity });
   let r;
-  uploading++;
   try {
     r = await putWithProgress('media/' + name, file, (p) => toast('default', T.uploading, { id: tid, description: label, progress: p, duration: Infinity }));
   } catch {
-    uploading--;
     setBanner('offline');
     return toast('error', T.uploadFailed, { id: tid, description: label });
   }
-  uploading--;
   if (r.status === 409) return dismissToast(tid), setBanner('foreign');
   if (!r.ok) return toast('error', T.uploadFailed, { id: tid, description: `${label}: ${r.status} ${r.text}` });
   setMedia(id, [...mediaOf(id), 'media/' + name]);
@@ -826,7 +854,7 @@ function putWithProgress(path, body, onProgress) {
 
 async function finish() {
   // Finishing stops the server, which would cut an upload in progress and lose the file.
-  if (uploading) return toast('warning', T.waitUploads);
+  if (!(await navigator.locks.request(uploadLock(), { ifAvailable: true }, (lock) => !!lock))) return toast('warning', T.waitUploads);
   const left = order.filter((id) => !statusOf(id)).length;
   if (left && !finishArmed) {
     finishArmed = true;
@@ -838,13 +866,31 @@ async function finish() {
   clearTimeout(saveTimer);
   results.finished = true;
   results.updatedAt = new Date().toISOString();
-  localStorage.setItem(storeKey(), JSON.stringify(results));
   if (!(await flush())) { results.finished = false; return toast('error', T.finishFailed); }
+  localStorage.setItem(storeKey(), JSON.stringify(results)); // only now: another open copy goes to its done screen on this
+  showDone();
+}
+
+function showDone() {
   clearInterval(retryTimer);
-  $('done-strip').append(...[...$('top-strip').children].map((c) => el('span', { class: c.className })));
+  $('done-strip').replaceChildren(...[...$('top-strip').children].map((c) => el('span', { class: c.className })));
   document.body.classList.add('finished');
   window.scrollTo(0, 0);
 }
+
+// The same run open twice (a second tab, the browser's side panel): each copy saves the whole results,
+// so take what the other one saved, or the next save here would undo it.
+addEventListener('storage', (e) => {
+  if (!order.length || e.key !== storeKey() || !e.newValue || document.body.classList.contains('finished')) return;
+  results = JSON.parse(e.newValue);
+  results.steps ||= {};
+  const fill = (field, value = '') => { if (field.value !== value) field.value = value; }; // an unchanged field keeps its caret
+  for (const id of order) { paintStep(id); fill(els[id].comment, results.steps[id]?.comment); }
+  fill(document.querySelector('.notes textarea'), results.note);
+  paintMedia(null);
+  paintHeader();
+  if (results.finished) showDone();
+});
 
 function toggleTheme() {
   const dark = document.documentElement.classList.toggle('dark');

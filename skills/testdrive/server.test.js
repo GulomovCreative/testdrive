@@ -60,7 +60,9 @@ test('serves page, steps and run name', async (t) => {
   assert.equal(page.status, 200);
   assert.match(page.headers.get('content-type'), /text\/html/);
   assert.deepEqual(await (await fetch(s.url + 'steps.json')).json(), STEPS);
-  assert.deepEqual(await (await fetch(s.url + 'run')).json(), { name: RUN });
+  const run = await (await fetch(s.url + 'run')).json();
+  assert.equal(run.name, RUN);
+  assert.equal(typeof run.started, 'number');
   assert.deepEqual(await (await fetch(s.url + 'results.json')).json(), {});
 });
 
@@ -445,5 +447,5 @@ test('attachments: screenshots and videos show inline, anything else downloads, 
     assert.equal(r.headers.get('x-content-type-options'), 'nosniff', name);
     assert.match(r.headers.get('content-security-policy'), /sandbox/, name);
   }
-  assert.match((await fetch(s.url)).headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.match((await fetch(s.url)).headers.get('content-security-policy'), /frame-ancestors chrome-extension:;/);
 });

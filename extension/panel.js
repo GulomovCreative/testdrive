@@ -10,8 +10,8 @@ function say(title, text) {
   document.getElementById('hint-text').replaceChildren(...text.split('`').map((part, i) =>
     i % 2 ? Object.assign(document.createElement('code'), { textContent: part }) : part));
 }
-if (ru) say('Прогона пока нет', 'Запустите `/testdrive` в сессии. Когда страница прогона откроется во вкладке, чеклист появится здесь.');
-else say('No run yet', 'Start `/testdrive` in your session. Once the run’s page opens in a tab, the checklist shows up here.');
+if (ru) say('Прогона пока нет', 'Запустите `/testdrive` в сессии. Когда прогон будет готов, чеклист появится здесь сам.');
+else say('No run yet', 'Start `/testdrive` in your session. Once the run is ready, the checklist shows up here by itself.');
 
 let calls = 0, applied = 0, shown;
 const back = document.getElementById('back');
@@ -58,9 +58,42 @@ async function show(tab, mine = ++calls) {
   return true;
 }
 
+// No tab is needed: every run's server listens on one of these ports (preferredPort and TRIES in server.js),
+// so the panel looks for it there, at once and then every few seconds while it has no live run to show.
+const FIRST_PORT = 4747, PORTS = 120;
+async function running(origin) {
+  try {
+    const r = await fetch(origin + '/run', { cache: 'no-store', signal: AbortSignal.timeout(1500) });
+    const run = r.ok && (await r.json());
+    return typeof run?.name === 'string' ? run : null;
+  } catch {
+    return null;
+  }
+}
+let scanning = false;
+async function scan() {
+  if (scanning) return;
+  scanning = true;
+  try {
+    // The run in the panel is still up (also behind the hint): nothing to look for, and other apps on these ports are left alone.
+    if (shown && (await running(shown.split(' ')[0]))) return;
+    const found = await Promise.all(Array.from({ length: PORTS }, async (_, i) => {
+      const origin = 'http://127.0.0.1:' + (FIRST_PORT + i);
+      const run = await running(origin);
+      return run && { origin, started: run.started || 0 }; // no `started`: an older server, after the newer ones
+    }));
+    const newest = found.filter(Boolean).sort((a, b) => b.started - a.started)[0];
+    if (newest) await show({ url: newest.origin + '/', title: 'testdrive' });
+  } finally {
+    scanning = false;
+  }
+}
+
 chrome.tabs.query({ url: ['http://127.0.0.1/*', 'http://localhost/*'] }).then(async (tabs) => {
   tabs.sort((a, b) => b.active - a.active || b.id - a.id); // the tab in front, then the newest
   for (const tab of tabs) if (applied || (await show(tab, 0))) break; // applied: a tab that loaded meanwhile got there first
+  await scan();
+  setInterval(scan, 3000);
 });
-// A run's tab loading (a new run, a recheck, a resume) brings that run into the panel.
+// A run's tab loading (a new run, a recheck, a resume) brings that run into the panel at once.
 chrome.tabs.onUpdated.addListener((id, info, tab) => { if (info.status === 'complete') show(tab); });

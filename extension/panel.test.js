@@ -101,3 +101,12 @@ test('of two tabs loading at once, the later one wins', async () => {
   await Promise.all([first, second]);
   assert.equal(p.frame.src, 'http://127.0.0.1:4802/');
 });
+
+test('the panel scans every port a run can listen on', () => {
+  const server = fs.readFileSync(path.join(__dirname, '../skills/testdrive/server.js'), 'utf8');
+  const [, first, spread] = server.match(/return (\d+) \+ \(h % (\d+)\)/);
+  const tries = server.match(/const TRIES = (\d+)/)[1];
+  const [, panelFirst, panelPorts] = fs.readFileSync(path.join(__dirname, 'panel.js'), 'utf8').match(/FIRST_PORT = (\d+), PORTS = (\d+)/);
+  assert.equal(Number(panelFirst), Number(first));
+  assert.ok(Number(panelPorts) >= Number(spread) + Number(tries) - 1);
+});

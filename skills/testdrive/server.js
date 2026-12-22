@@ -156,7 +156,9 @@ function send(res, code, body = '', type = 'text/plain; charset=utf-8') {
 }
 
 // The page's own policy: it loads nothing from other origins.
-const PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+// Any extension page may frame the checklist (the side panel in extension/ needs it); a website still cannot.
+const started = Date.now();
+const PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors chrome-extension:; base-uri 'none'; form-action 'none'";
 // Types the page shows as thumbnails; any other attached or prepared file is sent as a download.
 const INLINE = /^(image\/(png|jpeg|gif|webp)|video\/)/;
 function serveFile(res, file, { page = false, userFile = false } = {}) {
@@ -209,7 +211,8 @@ async function handle(req, res) {
 
   if (req.method === 'GET') {
     if (p === '/') return serveFile(res, path.join(__dirname, 'page.html'), { page: true });
-    if (p === '/run') return send(res, 200, JSON.stringify({ name: runName }), TYPES['.json']);
+    // started tells a resumed run from the page of the server it replaced: same name, same port, another process.
+    if (p === '/run') return send(res, 200, JSON.stringify({ name: runName, started }), TYPES['.json']);
     if (p === '/steps.json') return serveFile(res, path.join(runDir, 'steps.json'));
     if (p === '/results.json') {
       const file = path.join(runDir, 'results.json');

@@ -39,3 +39,37 @@ test('expect: dashes that are not list items stay text', () => {
   assert.deepStrictEqual(render('-5 °C\na - b'), ['div:-5 °C', 'div:a - b']);
   assert.deepStrictEqual(render(undefined), []);
 });
+
+// The storage listener from page.html: what a copy of the run does when another copy saves
+const onStorage = (state, e) => {
+  const handler = src.match(/addEventListener\('storage', ([\s\S]*?\n\})\);/)[1];
+  const writes = [], done = [];
+  const field = (value) => ({ get value() { return value; }, set value(v) { writes.push(v); value = v; } });
+  const els = { a: { comment: field('kept') }, b: { comment: field('stale') } };
+  const notes = field('old note');
+  const document = { body: { classList: { contains: () => !!state.finished } }, querySelector: () => notes };
+  const results = new Function('order', 'els', 'results', 'storeKey', 'document', 'paintStep', 'paintMedia', 'paintHeader', 'showDone',
+    'const handler = ' + handler + '; handler(arguments[9]); return results;')(
+    ['a', 'b'], els, state.results, () => 'testdrive:run', document, () => {}, () => {}, () => {}, () => done.push(1), e);
+  return { results, writes, done: done.length, comments: [els.a.comment.value, els.b.comment.value, notes.value] };
+};
+const saved = (r) => ({ key: 'testdrive:run', newValue: JSON.stringify(r) });
+
+test('sync: another copy\'s save is taken, and a field with the same text is left alone', () => {
+  const r = onStorage({ results: { steps: {} } }, saved({ steps: { a: { status: 'pass', comment: 'kept' } }, note: 'new note' }));
+  assert.equal(r.results.steps.a.status, 'pass');
+  assert.deepStrictEqual(r.comments, ['kept', '', 'new note']); // b is missing from the save: its field is cleared
+  assert.deepStrictEqual(r.writes, ['', 'new note']); // a was not written, so its caret stays
+  assert.equal(r.done, 0);
+});
+
+test('sync: a save of another run, or one arriving after Finish, changes nothing', () => {
+  const mine = { steps: { a: { status: 'fail' } } };
+  assert.equal(onStorage({ results: mine }, { key: 'testdrive:other', newValue: '{"steps":{}}' }).results, mine);
+  assert.equal(onStorage({ results: mine }, { key: 'testdrive:run', newValue: null }).results, mine);
+  assert.equal(onStorage({ results: mine, finished: true }, saved({ steps: {} })).results, mine);
+});
+
+test('sync: Finish in another copy ends this one too', () => {
+  assert.equal(onStorage({ results: { steps: {} } }, saved({ finished: true })).done, 1);
+});

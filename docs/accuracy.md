@@ -10,7 +10,7 @@ The steps helper starts its stock list (`inventory.md`) from it: the promises of
 
 ## The reviewer
 
-After the steps helper, a second helper follows `skills/testdrive/review-guide.md` in a fresh context. Before it opens `steps.json` it writes its own list of questions from the intent, the code and `facts.md`. Then it matches the steps against that list, asks for each branch, limit and rounding whether a step would fail if that code were broken, recomputes every number with `node -e`, finds every quoted text in the code, reads the steps as a strict tester, as the person who runs them and as a code auditor, and fixes `steps.json`. Its rules forbid fixes that make a correct claim wrong: no merges that change state another step relies on, no invented messages for code that would be fixed, no gaps in quoted texts. It is skipped in a recheck.
+In a full check (`/testdrive full`; a tour and a recheck skip this), after the steps helper, a second helper follows `skills/testdrive/review-guide.md` in a fresh context. Before it opens `steps.json` it writes its own list of questions from the intent, the code and `facts.md`. Then it matches the steps against that list, asks for each branch, limit and rounding whether a step would fail if that code were broken, recomputes every number with `node -e`, finds every quoted text in the code, reads the steps as a strict tester, as the person who runs them and as a code auditor, and fixes `steps.json`. Its rules forbid fixes that make a correct claim wrong: no merges that change state another step relies on, no invented messages for code that would be fixed, no gaps in quoted texts. It is skipped in a recheck.
 
 ## --check warnings
 

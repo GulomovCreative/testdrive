@@ -81,7 +81,7 @@ Before 0.8 a plain `/testdrive` ran the full check. That is now `/testdrive full
 
 ### In the side panel
 
-In Chrome and Edge the checklist can sit next to the page you are checking. Clone this repository, open `chrome://extensions`, turn on Developer mode, press Load unpacked and pick the `extension/` folder. Pin testdrive from the Extensions menu (the puzzle piece). Once a run's page is open in a tab, press its icon in the toolbar: the side panel shows the same checklist and stays there as you move between tabs, with progress and Finish at the bottom. A run started or resumed later replaces it by itself. The tab and the panel stay in sync: a mark made in one shows up in the other.
+In Chrome and Edge the checklist can sit next to the page you are checking. Clone this repository, open `chrome://extensions`, turn on Developer mode, press Load unpacked and pick the `extension/` folder. Pin testdrive from the Extensions menu (the puzzle piece). Press its icon in the toolbar: the side panel finds the running run by itself, shows the same checklist and stays there as you move between tabs, with progress and Finish at the bottom. The run's tab can be closed. A run started or resumed later replaces it by itself. The tab and the panel stay in sync: a mark made in one shows up in the other.
 
 ## Where runs live
 
@@ -100,7 +100,7 @@ Runs are stored in the project under test and are kept out of git:
 
 ## Privacy
 
-Everything stays on your machine. The page is served by a small Node server (`skills/testdrive/server.js`, built-in modules only) bound to `127.0.0.1`, and the plugin sends nothing anywhere. The optional extension can read pages on `127.0.0.1` and `localhost` only, and only asks tabs titled testdrive which run they show. Your results reach Claude the same way the rest of your session does.
+Everything stays on your machine. The page is served by a small Node server (`skills/testdrive/server.js`, built-in modules only) bound to `127.0.0.1`, and the plugin sends nothing anywhere. The optional extension can read pages on `127.0.0.1` and `localhost` only. It asks tabs titled testdrive which run they show, and while it has no live run it asks the ports a run can use (4747–4866 on `127.0.0.1`) for `/run` every few seconds. Your results reach Claude the same way the rest of your session does.
 
 ## How results get back
 

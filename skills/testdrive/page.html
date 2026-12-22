@@ -169,7 +169,15 @@ h1 { margin: 0; color: var(--heading); font-size: 2.5rem; line-height: 2.75rem; 
 .body { display: none; padding: 0 1.25rem 1.25rem 3.75rem; }
 .step.active .body { display: block; }
 /* The expected result is plain text, not a box of its own: the open step already sits inside a card. */
-.expect { display: flex; gap: 1rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.expect { margin-bottom: 1rem; }
+/* Open sits to the right of the action it belongs to ("Open …"). The row is a button, so the link is its neighbour, not its child. */
+.head { display: flex; align-items: flex-start; }
+.head .row { flex: 1; width: auto; min-width: 0; }
+/* As tall as the step's number and its first line, with the same gaps to the card's edges as the number has on the left. */
+.head > a.btn { display: none; flex-shrink: 0; height: 1.5rem; padding: 0 .5rem; margin: .75rem 1.25rem 0 0; }
+.step.active .head > a.btn { display: inline-flex; }
+/* The open step shows its status in the number and the pressed button; a label appearing beside the action would rewrap it. */
+.step.active .row .tag { display: none; }
 .expect-label { display: block; color: var(--muted-foreground); font-size: .75rem; line-height: 1rem; font-weight: 500; margin-bottom: .125rem; }
 .expect-text { color: var(--heading); }
 .expect-text ul { margin: .25rem 0; padding-left: 1.25rem; }
@@ -198,6 +206,7 @@ textarea { display: block; width: 100%; min-height: 5rem; resize: vertical; padd
   border-radius: var(--radius); background: var(--card); color: var(--foreground); outline: none;
   box-shadow: 0 1px 2px 0 rgb(var(--shadow-color) / .05); transition: border-color .15s; }
 textarea::placeholder { color: var(--faint); }
+textarea[hidden], .attach[hidden] { display: none; }
 /* General notes are a card like the steps, with the same field and attachments inside. */
 .notes-card { padding: 1.25rem; }
 textarea:focus-visible { border-color: var(--muted-foreground); box-shadow: 0 1px 2px 0 rgb(var(--shadow-color) / .05); }
@@ -311,7 +320,7 @@ body.finished .top-progress, body.finished #finish { display: none; }
   .step::before { left: calc(1rem + .75rem - 1px); }
   .step.active::before { display: none; } /* the open step has no room beside its body for the rail */
   .body { padding-left: 1rem; padding-right: 1rem; }
-  .expect { flex-direction: column; align-items: flex-start; }
+  .head > a.btn { margin-right: 1rem; }
   .prep-row { grid-template-columns: 1fr auto; gap: .25rem .75rem; padding-left: 1rem; }
   .prep-label { grid-column: 1 / -1; font-size: .75rem; line-height: 1rem; }
   .topbar .run, .top-progress .strip, .brand-name { display: none; }
@@ -330,7 +339,7 @@ body.finished .top-progress, body.finished #finish { display: none; }
   .seg { gap: .375rem; }
   .notes textarea { min-height: 6rem; }
   /* Icon only (the label stays for screen readers), so an address keeps to one line */
-  .prep-row .btn-sm, .prep-row .btn-sm:has(> svg:first-child) { width: 2rem; padding: 0; gap: 0; font-size: 0; }
+  :is(.prep-row, .head) .btn-sm, :is(.prep-row, .head) .btn-sm:has(> svg:first-child) { width: 2rem; padding: 0; gap: 0; font-size: 0; }
 }
 /* In the side panel the browser's own strip above already shows the logo and the name: the bar goes to the bottom
    and keeps only progress and Finish. The language and theme end the page. */
@@ -617,21 +626,21 @@ function render() {
         el('span', { class: 'dot' }), T[s], el('kbd', {}, s === 'skip' ? 's' : String(STATUSES.indexOf(s) + 1))))));
       const comment = el('textarea', { placeholder: T.comment, 'aria-label': T.comment,
         oninput: () => { entry(st.id).comment = comment.value; changed(); } });
-      const media = el('div', { class: 'media' });
+      const media = el('div', { class: 'media' }), attach = attachRow(st.id);
+      const open = safeUrl(st.url) ? el('a', { class: 'btn btn-outline btn-sm', href: st.url, target: '_blank', rel: 'noopener' }, icon('external'), T.open) : null;
       const expect = el('div', { class: 'expect' },
-        el('div', {}, el('span', { class: 'expect-label' }, T.expect), el('div', { class: 'expect-text' }, ...richLines(st.expect))),
-        safeUrl(st.url) ? el('a', { class: 'btn btn-outline btn-sm', href: st.url, target: '_blank', rel: 'noopener' }, icon('external'), T.open) : null);
+        el('span', { class: 'expect-label' }, T.expect), el('div', { class: 'expect-text' }, ...richLines(st.expect)));
       const prev = st.previous; // a recheck run: what was seen on this step last time
       const before = prev ? el('div', { class: 'previous' },
         el('span', { class: 'expect-label' }, T.before),
         el('p', { class: 'tag ' + prev.status }, T.tag[prev.status]),
         prev.comment ? el('p', {}, prev.comment) : null,
         prev.media?.length ? el('div', { class: 'media' }, ...prev.media.map((m) => el('div', { class: 'thumb' }, preview('files/' + m)))) : null) : null;
-      const stepRoot = el('div', { class: 'step', id: 'step-' + st.id }, row,
-        el('div', { class: 'body' }, expect, before, segmented, comment, media, attachRow(st.id)));
+      const stepRoot = el('div', { class: 'step', id: 'step-' + st.id }, el('div', { class: 'head' }, row, open),
+        el('div', { class: 'body' }, expect, before, segmented, comment, media, attach));
       acceptDrops(stepRoot, st.id);
       list.append(stepRoot);
-      els[st.id] = { root: stepRoot, node, index: `${si + 1}.${i + 1}`, tag, buttons, comment, media };
+      els[st.id] = { root: stepRoot, node, index: `${si + 1}.${i + 1}`, tag, buttons, comment, media, attach };
       comment.value = results.steps[st.id]?.comment || '';
     });
   });
@@ -664,7 +673,15 @@ function paintStep(id) {
 
 const mediaOf = (id) => { const m = id == null ? results.noteMedia : results.steps[id]?.media; return Array.isArray(m) ? m : []; };
 const setMedia = (id, list) => { if (id == null) results.noteMedia = list; else entry(id).media = list; };
+// The comment field and the attach row show once there is something to explain (issues, broken, skipped) or
+// something is already there (a comment, a file dropped or pasted on the step); `c` opens them too.
+function paintExtras(id, open) {
+  const s = statusOf(id), e = els[id];
+  e.comment.hidden = e.attach.hidden = !(open || s === 'issue' || s === 'fail' || s === 'skip' || results.steps[id]?.comment || mediaOf(id).length);
+}
+
 function paintMedia(id) {
+  if (id != null) paintExtras(id);
   (id == null ? notesMedia : els[id].media).replaceChildren(...mediaOf(id).map((p) =>
     el('div', { class: 'thumb' }, preview(p), el('button', { class: 'remove', type: 'button', title: T.remove, 'aria-label': T.remove,
       onclick: () => {
@@ -912,7 +929,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'j' || e.key === 'ArrowDown') { e.preventDefault(); move(1); }
   else if (k === 'k' || e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
   else if (KEY_STATUS[k]) { e.preventDefault(); setStatus(activeId, KEY_STATUS[k]); } // setStatus may focus the comment, and the key would be typed into it
-  else if (k === 'c') { e.preventDefault(); els[activeId].comment.focus(); }
+  else if (k === 'c') { e.preventDefault(); paintExtras(activeId, true); els[activeId].comment.focus(); }
   else if (k === 'o') { const url = safeUrl(findStep(activeId).url); if (url) window.open(url, '_blank', 'noopener'); }
 });
 

@@ -146,7 +146,6 @@ if (path.basename(path.dirname(runDir)) === '.testdrive' && !fs.existsSync(gitig
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
-  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
 };
 let port, finished = false;
 
@@ -160,7 +159,7 @@ function send(res, code, body = '', type = 'text/plain; charset=utf-8') {
 const started = Date.now();
 const PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors chrome-extension:; base-uri 'none'; form-action 'none'";
 // Types the page shows as thumbnails; any other attached or prepared file is sent as a download.
-const INLINE = /^(image\/(png|jpeg|gif|webp)|video\/)/;
+const INLINE = /^image\/(png|jpeg|gif|webp)/;
 function serveFile(res, file, { page = false, userFile = false } = {}) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return send(res, 404, 'not found');

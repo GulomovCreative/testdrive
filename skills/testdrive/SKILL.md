@@ -1,6 +1,6 @@
 ---
 name: testdrive
-description: Manual check of the feature built in this session. Prepares the stand and test data, writes steps (by default a tour of what is new in the interface; with `full`, test scenarios with edge cases), opens a local page where the user marks each step as working, working with issues or broken, comments and attaches screenshots and videos, then brings the results back into this session. Use when the user wants to see, test, try out or verify a feature by hand.
+description: Manual check of the feature built in this session. Prepares the stand and test data, writes steps (by default a tour of what is new in the interface; with `full`, test scenarios with edge cases), opens a local page where the user marks each step as working, working with issues or broken, comments and attaches screenshots, then brings the results back into this session. Use when the user wants to see, test, try out or verify a feature by hand.
 argument-hint: "[focus] | full [focus] | recheck [run] | resume [run] | collect [run]"
 allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/server.js":*), Bash(node "${CLAUDE_SKILL_DIR}/facts.js":*), Bash(node --version)
 ---
@@ -36,7 +36,7 @@ The person only checks. Everything a machine can do before the check — startin
 3. **Have a helper write the steps**, so drafts, data commands and the steps file stay out of this session. Use the Agent tool (general-purpose, foreground) with a prompt that contains:
    - the absolute run folder: `.testdrive/<YYYY-MM-DD-HHMM>-<slug>/` (local time; slug: a few lowercase latin words for the feature, joined by `-`);
    - 3–8 lines on what was built and why, the user's focus, and the language of this conversation (steps are written in it);
-   - if part of the work is already committed: the base commit, the one before the first commit of this work (the helper reads `git diff <base>`; without it a committed change looks empty);
+   - if part of the work is already committed: the base commit, the one before the first commit of this work (the helper reads `git diff <base>` and gives it to `facts.js`; without it a committed change looks empty);
    - what is running: addresses, logins, how the data is reached (database, API, console command);
    - "Read `${CLAUDE_SKILL_DIR}/steps-guide.md` first and follow it." In a tour, `tour-guide.md` in place of `steps-guide.md`.
 
@@ -44,9 +44,9 @@ The person only checks. Everything a machine can do before the check — startin
 
    A tour helper may reply `testdrive: nothing to see: …` and write no `steps.json`: pass that on to the user as in step 1, say what you left running and how to stop it, and end.
 
-   When it returns, make sure the run folder has `facts.md` (texts, limits, branches and routes of the diff, with `file:line`; the helper's guide makes it). If it is missing, make it: `node "${CLAUDE_SKILL_DIR}/facts.js" "<project root>" "<absolute run dir>"`. Then check the result yourself: `node "${CLAUDE_SKILL_DIR}/server.js" "<absolute run dir>" --check`. If that fails or the report starts with `testdrive: failed`, give the helper the error once more; if it still fails, show the error and stop. A `warning` line about the step count: ask the helper once to trim (not in a recheck, whose steps are all needed); if it still warns, go on.
+   When it returns, make sure the run folder has `facts.md` (texts, limits, branches and routes of the diff, with `file:line`; the helper's guide makes it). If it is missing, make it: `node "${CLAUDE_SKILL_DIR}/facts.js" "<project root>" "<absolute run dir>"`, with the base commit as a third argument if you gave the helper one. Then check the result yourself: `node "${CLAUDE_SKILL_DIR}/server.js" "<absolute run dir>" --check`. If that fails or the report starts with `testdrive: failed`, give the helper the error once more; if it still fails, show the error and stop. A `warning` line about the step count: ask the helper once to trim (not in a recheck, whose steps are all needed); if it still warns, go on.
 
-   **Then have a second helper review the steps**, in a fresh context, so it does not share the first helper's blind spots. Use the Agent tool (general-purpose, foreground) with the same run folder, the same lines on what was built, the language and what is running, and "Read `${CLAUDE_SKILL_DIR}/review-guide.md` first and follow it." It writes down what a complete check must show from the code and `facts.md` before it reads the steps, tests every claim against the code, fixes `steps.json` in place and returns `testdrive review: N fixes`. Skip it in a recheck and in a tour. Run `--check` again after it; if the review broke the file, give the reviewer the error once, and if it still fails, go on with the first helper's file (the reviewer keeps it as `steps.before-review.json` in the run folder: copy it back to `steps.json`).
+   **Then have a second helper review the steps**, in a fresh context, so it does not share the first helper's blind spots. Use the Agent tool (general-purpose, foreground) with the same run folder, the same lines on what was built, the base commit if there is one, the language and what is running, and "Read `${CLAUDE_SKILL_DIR}/review-guide.md` first and follow it." It writes down what a complete check must show from the code and `facts.md` before it reads the steps, tests every claim against the code, fixes `steps.json` in place and returns `testdrive review: N fixes`. Skip it in a recheck and in a tour. Run `--check` again after it; if the review broke the file, give the reviewer the error once, and if it still fails, go on with the first helper's file (the reviewer keeps it as `steps.before-review.json` in the run folder: copy it back to `steps.json`).
 
    Then make sure what `prepared` promises still works, since preparing data can restart or reconfigure things: every address answers, and every login signs in the way the browser does it, with the same request its sign-in form sends and an `Origin: <app address>` header, for each app address that uses it (a request without `Origin` passes even when the browser would be refused).
    - Broken in the stand's setup (a config, a restarted service): fix it once, add the fix to `restore` if it changed a file or setting, tell the user what you changed, and check again.
@@ -77,7 +77,7 @@ The helper writes `steps.json` as described in `steps-guide.md` (a tour: `tour-g
   "steps": {
     "s1-1": { "status": "pass" },
     "s1-2": { "status": "issue", "comment": "Button flickers on hover", "media": ["media/s1-2-1765464723120-a1b2.png"] },
-    "s2-1": { "status": "fail", "comment": "500 in the console", "media": ["media/s2-1-1765464800000-c3d4.webm"] },
+    "s2-1": { "status": "fail", "comment": "500 in the console", "media": ["media/s2-1-1765464800000-c3d4.png"] },
     "s2-2": { "status": "skip", "comment": "No test account" }
   }
 }
@@ -87,7 +87,7 @@ Statuses: `pass` works, `issue` works with issues, `fail` broken, `skip` skipped
 
 ## Summary
 
-Read `steps.json` and `results.json` of the run. Open every image attached to `fail` and `issue` steps and to the general notes (`noteMedia`) with the Read tool; for videos, give the path and do not open them. Then reply with:
+Read `steps.json` and `results.json` of the run. Open every image attached to `fail` and `issue` steps and to the general notes (`noteMedia`) with the Read tool; for an attached file that is not an image, give its path and do not open it. Then reply with:
 
 1. One line of totals: works, with issues, broken, skipped, not checked. If there are general notes (`note` or `noteMedia`), quote the text on the next lines as written and say what their screenshots show, also when there is no text.
 2. In a recheck run, first every step that has `previous`, each with a verdict from its old and new status: fixed (now `pass`), better (`fail` → `issue`), not fixed (same status), worse (`issue` → `fail`), not rechecked (`skip` or no status). The items below then cover the steps that are not fixed, as usual.

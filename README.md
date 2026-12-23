@@ -31,7 +31,7 @@ Some bugs only show up when a person clicks through the feature, after the tests
 
 1. Run `/testdrive` in the session where you built the feature.
 2. Claude reads the session and the diff, brings up the stand, creates test users and files, and writes the steps: a tour of everything new or changed in the interface. With `/testdrive full` it writes test scenarios instead, edge cases included.
-3. A page opens in your browser. You go through the steps and mark each one as Works, With issues or Broken, adding comments, screenshots and videos where they help.
+3. A page opens in your browser. You go through the steps and mark each one as Works, With issues or Broken, adding comments and screenshots where they help.
 4. You press Finish, and the results come back into the same session. Claude looks at your screenshots, sums up what failed and proposes fixes.
 5. After the fixes, `/testdrive recheck` repeats only the steps that failed, with what you saw last time next to each.
 
@@ -75,7 +75,7 @@ Before 0.8 a plain `/testdrive` ran the full check. That is now `/testdrive full
 
 - The Prepared block lists what Claude set up: addresses, logins and files to download. The steps themselves are only about checking.
 - `j`/`k` or `↑`/`↓` move between steps. `1` marks works, `2` with issues, `3` broken and `s` skip. `c` opens the comment, `o` opens the step's link, `Esc` leaves a text field and `Ctrl+Enter` in a comment goes to the next step. Pressing the current status again clears it. The keys also work on non-Latin layouts.
-- To attach a file, use the button, drop it on a step or paste it from the clipboard. The general notes at the end take files the same way; a paste goes to them when you used them last. Click a screenshot or video to open it full screen. `←`/`→` page through every attachment, last time's included, and `Esc` closes the viewer.
+- To attach a file, use the button, drop it on a step or paste it from the clipboard. The general notes at the end take files the same way; a paste goes to them when you used them last. Click a screenshot to open it full screen. Videos are not accepted. `←`/`→` page through every attachment, last time's included, and `Esc` closes the viewer.
 - Everything is saved to the run folder as you go and to the browser's storage, so a reload loses nothing except a file still uploading. If the session was closed, run `/testdrive resume` and keep going. Finish waits for uploads to complete.
 - Light and dark themes follow the system. The interface follows the browser's language (English or Russian). Both can be switched in the bottom bar and are remembered.
 
@@ -93,9 +93,9 @@ Runs are stored in the project under test and are kept out of git:
   2026-12-11-1430-email-sign-in/
     steps.json            the steps and what was prepared for them
     facts.md, inventory.md, report.txt   what the change does, how the steps cover it, likely bugs
-    files/                files the steps upload, offered for download on the page (in a recheck, also last time's screenshots and videos)
+    files/                files the steps upload, offered for download on the page (in a recheck, also last time's screenshots)
     results.json          your statuses, comments and general notes (saved as you go)
-    media/                screenshots and videos
+    media/                screenshots
 ```
 
 ## Privacy

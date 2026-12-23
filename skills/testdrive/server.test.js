@@ -108,9 +108,9 @@ test('uploads media streamed', async (t) => {
   const s = await startServer(dir);
   t.after(() => s.child.kill());
   const buf = Buffer.alloc(8 * 1024 * 1024, 7);
-  assert.equal((await put(s, 'media/s1-1-1.webm', buf)).status, 204);
-  assert.equal(fs.statSync(path.join(dir, 'media', 's1-1-1.webm')).size, buf.length);
-  const back = Buffer.from(await (await fetch(s.url + 'media/s1-1-1.webm')).arrayBuffer());
+  assert.equal((await put(s, 'media/s1-1-1.png', buf)).status, 204);
+  assert.equal(fs.statSync(path.join(dir, 'media', 's1-1-1.png')).size, buf.length);
+  const back = Buffer.from(await (await fetch(s.url + 'media/s1-1-1.png')).arrayBuffer());
   assert.ok(back.equals(buf));
 });
 
@@ -434,10 +434,10 @@ test('prints only the port it got when the preferred one is taken', async (t) =>
   assert.equal((await fetch(second.url + 'run')).status, 200, 'the printed port must be the one the server answers on');
 });
 
-test('attachments: screenshots and videos show inline, anything else downloads, none runs as a page', async (t) => {
+test('attachments: screenshots show inline, anything else (a video from an older run too) downloads, none runs as a page', async (t) => {
   const s = await startServer(makeRun());
   t.after(() => s.child.kill());
-  const cases = [['x.png', 'image/png', null], ['x.webm', 'video/webm', null], ['x.html', 'text/html; charset=utf-8', 'attachment'], ['x.svg', 'application/octet-stream', 'attachment']];
+  const cases = [['x.png', 'image/png', null], ['x.webm', 'application/octet-stream', 'attachment'], ['x.html', 'text/html; charset=utf-8', 'attachment'], ['x.svg', 'application/octet-stream', 'attachment']];
   for (const [name, type, disposition] of cases) {
     assert.equal((await put(s, 'media/' + name, '<script>alert(1)</script>')).status, 204);
     const r = await fetch(s.url + 'media/' + name);

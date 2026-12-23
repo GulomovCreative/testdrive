@@ -73,3 +73,12 @@ test('sync: a save of another run, or one arriving after Finish, changes nothing
 test('sync: Finish in another copy ends this one too', () => {
   assert.equal(onStorage({ results: { steps: {} } }, saved({ finished: true })).done, 1);
 });
+
+test('upload: a video is refused by type or by name, a screenshot goes on', () => {
+  const code = src.match(/const isVideo = [\s\S]*?\nconst upload = [^\n]*\n/)[0];
+  const sent = [], said = [];
+  const upload = new Function('toast', 'T', 'navigator', 'uploadLock', 'sendFile', code + 'return upload;')(
+    (kind, text) => said.push(text), { noVideo: 'no video' }, { locks: { request: (key, opts, fn) => fn() } }, () => 'k', (id, f) => sent.push(f.name));
+  for (const [name, type] of [['a.webm', 'video/webm'], ['b.MOV', ''], ['c.png', 'image/png'], ['', 'image/png']]) upload('s1-1', { name, type });
+  assert.deepStrictEqual([sent, said], [['c.png', ''], ['no video', 'no video']]);
+});

@@ -231,3 +231,29 @@ test('ungroundedQuotes skips texts in a script the code does not have', () => {
   const steps = { scenarios: [{ id: 's1', steps: [{ id: 's1-1', do: 'x', expect: '`Корзина пуста`' }] }] };
   assert.deepEqual(ungroundedQuotes(steps, corpusOf([dir])), []);
 });
+
+test('a base commit: committed work counts as the change, together with what is not committed', () => {
+  const dir = repo();
+  const base = git(dir, 'rev-parse', 'HEAD').toString().trim();
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'the feature');
+  fs.appendFileSync(path.join(dir, 'server.js'), "alert('Ещё не в коммите');\n");
+  const without = facts(dir);
+  assert.doesNotMatch(without, /Корзина|bad_qty/, without);
+  const run = fs.mkdtempSync(path.join(os.tmpdir(), 'run-'));
+  const out = facts(dir, run, base);
+  assert.match(out, /server\.js:1 — texts: `Корзина`/, out);
+  assert.match(out, /server\.js:5 — .*422/, out);
+  assert.match(out, /static\/cart\.js:2 — /, out);
+  assert.match(out, /texts: `Ещё не в коммите`/, out);
+  assert.equal(fs.readFileSync(path.join(run, 'facts.md'), 'utf8'), out);
+});
+
+test('a base that is not a commit gets one line and no facts.md, and is never read as a git option', () => {
+  const dir = repo();
+  const run = fs.mkdtempSync(path.join(os.tmpdir(), 'run-'));
+  for (const base of ['no-such-commit', '--output=' + path.join(run, 'leak')]) {
+    assert.match(facts(dir, run, base), /^testdrive facts: base .* is not a commit here; no facts\n$/);
+  }
+  assert.deepEqual(fs.readdirSync(run), []);
+});

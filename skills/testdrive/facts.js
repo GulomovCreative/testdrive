@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Facts from the uncommitted change, found by plain lexing rather than by reading: page texts, limits, boundaries,
+// Facts from the change (what is not committed, or everything since a base commit), found by plain lexing rather than by reading: page texts, limits, boundaries,
 // rounding, status and error codes, UI effects, branches and routes, each with file:line.
-// Usage: node facts.js <project dir> [run dir]   (prints the list; with a run dir also writes <run dir>/facts.md)
+// Usage: node facts.js <project dir> [run dir] [base commit]   (prints the list; with a run dir also writes <run dir>/facts.md;
+// with a base commit the change is `git diff <base>`: the commits since it and what is not committed yet)
 // server.js --check requires this file for the facts.md and quote warnings, so nothing here runs on require.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -383,14 +384,19 @@ function fileFacts(rel, src, lines) {
 const skipPath = (rel) => rel.split('/').some((p) => SKIP_DIRS.has(p)) || SKIP_NAMES.test(path.basename(rel)) || TEST_FILE.test(rel);
 const isBinary = (buf) => buf.subarray(0, 8000).includes(0);
 
-// The uncommitted change: { root, files: [{ rel, lines: Set|null }] }, or { note } when there is none to read.
-function readChange(dir) {
+// The change against `from` (default HEAD: what is not committed): { root, files: [{ rel, lines: Set|null }] }, or { note } when there is none to read.
+function readChange(dir, from) {
   const git = (...args) => execFileSync('git', ['-C', dir, '-c', 'core.quotePath=false', ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
   let root;
   try { root = git('rev-parse', '--show-toplevel').trim(); } catch { return { note: `testdrive facts: ${dir} is not a git repository; no facts` }; }
   const files = new Map();
   let base = 'HEAD';
   try { git('rev-parse', '--verify', '-q', 'HEAD'); } catch { base = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'; } // no commits yet: against the empty tree
+  if (from) {
+    // Resolved to a hash, and never with a leading `-`: git diff must not take the base for an option.
+    // A bad base is said out loud: falling back to HEAD would quietly drop the committed work again.
+    try { if (from.startsWith('-')) throw 0; base = git('rev-parse', '--verify', '-q', from + '^{commit}').trim(); } catch { return { note: `testdrive facts: base ${from} is not a commit here; no facts` }; }
+  }
   let diff = '';
   try { diff = execFileSync('git', ['-C', root, '-c', 'core.quotePath=false', 'diff', base, '--no-color', '--no-ext-diff', '--no-renames', '-U0', '--src-prefix=a/', '--dst-prefix=b/', '--'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { diff = ''; }
   // Header lines are read only before the first hunk of a file, so a removed line `-- x` is not taken for one.
@@ -414,8 +420,8 @@ function readChange(dir) {
   return { root, removed, files: [...files].filter(([rel, lines]) => !skipPath(rel) && (lines === null || lines.size)).map(([rel, lines]) => ({ rel, lines })) };
 }
 
-function collect(dir) {
-  const change = readChange(dir);
+function collect(dir, base) {
+  const change = readChange(dir, base);
   if (change.note) return change;
   const facts = [];
   for (const { rel, lines } of change.files) {
@@ -558,8 +564,8 @@ module.exports = { lex, fileFacts, collect, render, parseTexts, literalPart, unc
 if (require.main === module) {
   try {
     const dir = process.argv[2];
-    if (!dir) { console.log('usage: node facts.js <project dir> [run dir]'); process.exit(0); }
-    const res = collect(path.resolve(dir));
+    if (!dir) { console.log('usage: node facts.js <project dir> [run dir] [base commit]'); process.exit(0); }
+    const res = collect(path.resolve(dir), process.argv[4]);
     if (res.note) { console.log(res.note); process.exit(0); }
     const md = render(res);
     process.stdout.write(md);

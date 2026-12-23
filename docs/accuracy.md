@@ -4,7 +4,7 @@ A run is only useful if its steps are right: every `expect` true to the code, ev
 
 ## facts.js
 
-`skills/testdrive/facts.js` reads the uncommitted change (`git diff HEAD` plus untracked files) and lists, with `file:line`, the texts the page or API shows, limits and numbers, comparisons, rounding and number formatting, status and error codes, UI state effects (`disabled`, `hidden`, cleared fields, dialogs, timers, storage, requests), branches and routes. It writes them to `facts.md` in the run folder. It matches patterns, so it is a starting list, not a full reading of the code.
+`skills/testdrive/facts.js` reads the change (`git diff HEAD` plus untracked files; with a base commit, `git diff <base>`, so committed work counts too) and lists, with `file:line`, the texts the page or API shows, limits and numbers, comparisons, rounding and number formatting, status and error codes, UI state effects (`disabled`, `hidden`, cleared fields, dialogs, timers, storage, requests), branches and routes. It writes them to `facts.md` in the run folder. It matches patterns, so it is a starting list, not a full reading of the code.
 
 The steps helper starts its stock list (`inventory.md`) from it: the promises of the task, then every text, branch, number, combination of conditions and control state, each pointing to the step that checks it or to a line of the report.
 

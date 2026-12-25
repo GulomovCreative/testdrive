@@ -656,7 +656,10 @@ function render() {
   order.forEach(paintStep);
   paintHeader();
   paintTheme();
-  activate(order.find((id) => !statusOf(id)) || order[0], false);
+  const next = order.find((id) => !statusOf(id)) || order[0];
+  activate(next, false);
+  // A run opened again part-way: land on the step to continue from. A fresh run stays at the top, under its header.
+  if (next !== order[0]) els[next].root.scrollIntoView({ block: 'center' });
 }
 
 function paintStep(id) {

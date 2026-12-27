@@ -122,6 +122,7 @@ test('a link goes to the tab the app is in, and a new tab opens only when there 
   const app = 'http://localhost:3000/';
   const a = go([{ id: 1, url: app + 'x' }, { id: 2, url: app + 'y', active: true }, { id: 3, url: 'http://127.0.0.1:4800/' }]);
   await a.open(app + 'cart');
+  for (const url of ['file:///etc/passwd', 'chrome://settings', 'javascript:alert(1)', undefined]) await a.open(url); // ignored
   const b = go([{ id: 3, url: 'http://127.0.0.1:4800/', active: true }, { id: 1, url: app }]); // the run's own tab is left alone
   await b.open(app + 'cart');
   const c = go([{ id: 5, active: true }]); // an app outside localhost: its address is not visible
@@ -196,8 +197,10 @@ test('the tab of a new run goes to the app, once; an app tab already there is us
   assert.deepEqual([q.src(), q.moves], [at(4800), [[3, app], ['closed', 7]]]);
 });
 
-test('the tab stays when no step has an address', async () => {
-  const p = await wholePanel({ 4800: { name: 'a', started: 1 } });
-  await p.loaded({ id: 7, windowId: 1, title: 'a · testdrive', url: at(4800) });
-  assert.deepEqual(p.moves, []);
+test('the tab stays when no step has a web address', async () => {
+  for (const app of [undefined, 'file:///etc/passwd']) {
+    const p = await wholePanel({ 4800: { name: 'a', started: 1, app } });
+    await p.loaded({ id: 7, windowId: 1, title: 'a · testdrive', url: at(4800) });
+    assert.deepEqual(p.moves, []);
+  }
 });

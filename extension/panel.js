@@ -63,7 +63,9 @@ async function show(tab, mine = ++calls) {
 // else the one a link opened before, else any tab with the app. Addresses other than localhost are not visible here,
 // so for those only the tab opened before is known.
 let opened;
+const isWeb = (url) => /^https?:\/\//i.test(url); // whatever answers on a run's port must not send a tab to file: or chrome:
 async function openLink(url, spare) { // spare: a tab to use when the app has none
+  if (!isWeb(url)) return;
   const { origin } = new URL(url);
   const isApp = (t) => !!t.url && new URL(t.url).origin === origin;
   const tabs = await chrome.tabs.query({ currentWindow: true });
@@ -83,7 +85,7 @@ async function toApp(tab) {
   } catch {
     return;
   }
-  const url = [...steps.scenarios.flatMap((s) => s.steps), ...(steps.prepared || [])].map((x) => x.url).find(Boolean);
+  const url = [...steps.scenarios.flatMap((s) => s.steps), ...(steps.prepared || [])].map((x) => x.url).find(isWeb);
   if (!url || localStorage.getItem('sent') === key) return;
   localStorage.setItem('sent', key);
   await openLink(url, tab);
@@ -91,7 +93,7 @@ async function toApp(tab) {
 }
 addEventListener('message', (e) => {
   const url = e.data?.testdriveOpen;
-  if (e.source === frame.contentWindow && /^https?:\/\//i.test(url)) openLink(url);
+  if (e.source === frame.contentWindow) openLink(url);
 });
 
 // No tab is needed: every run's server listens on one of these ports (preferredPort and TRIES in server.js),

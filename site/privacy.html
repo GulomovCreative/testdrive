@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>testdrive: privacy policy of the browser extension</title>
+<link rel="icon" href="images/icon.png">
+<style>
+@font-face { font-family: "Inter Tight"; font-weight: 400 700; font-display: swap; src: url(fonts/inter-tight.woff2) format("woff2"); }
+body { margin: 0; padding: 3rem 1.25rem; background: #f4f3ef; color: #33393f; font: 400 1.0625rem/1.6 "Inter Tight", system-ui, sans-serif; }
+main { max-width: 40rem; margin: 0 auto; }
+h1, h2 { color: #15191d; line-height: 1.2; }
+h2 { margin-top: 2rem; font-size: 1.25rem; }
+a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+<p><a href="./">testdrive</a></p>
+<h1>Privacy policy of the testdrive browser extension</h1>
+<p>Last updated: 27 December 2026</p>
+<p>The extension shows the checklist of a testdrive run in the browser's side panel. The run is served by a program on your own computer. The extension sends no data to its developer or to anyone else, and has no analytics, ads or accounts.</p>
+<h2>What it reads</h2>
+<ul>
+<li>The address and title of tabs on <code>127.0.0.1</code> and <code>localhost</code>, to find the tab of a run and the tab your app is in. It cannot see the addresses of other sites.</li>
+<li>From run servers on your computer (<code>127.0.0.1</code>, ports 4747–4866, or a tab titled testdrive): the name, project, title and start time of a run, and its steps. A program of yours that listens on one of these ports gets the same request for <code>/run</code>.</li>
+</ul>
+<h2>What it stores</h2>
+<p>In the browser's storage on your computer: the local address and start time of the run it showed last, and of the run whose tab it sent to your app. Removing the extension removes them.</p>
+<h2>What it changes</h2>
+<p>When you open a link of the checklist, it opens that address in a tab. When a run's own page opens, it sends that tab to your app, or closes it if your app already has a tab.</p>
+<h2>What you type in the checklist</h2>
+<p>Statuses, comments and files belong to the run's page, not to the extension. That page saves them in the project folder on your computer, where your Claude Code session reads them.</p>
+<h2>Questions</h2>
+<p><a href="https://github.com/GulomovCreative/testdrive/issues">Open an issue on GitHub</a>. The source code of the extension is in the same repository.</p>
+</main>
+</body>
+</html>

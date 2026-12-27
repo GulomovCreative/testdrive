@@ -16,6 +16,7 @@ const fail = (msg) => {
 if (!process.argv[2]) fail('usage: node server.js <run dir> [--no-open | --check]');
 const runDir = path.resolve(process.argv[2]);
 const runName = path.basename(runDir);
+const project = path.basename(path.dirname(runDir)) === '.testdrive' ? path.basename(path.resolve(runDir, '../..')) : '';
 const noOpen = process.argv.includes('--no-open');
 
 let steps;
@@ -146,9 +147,19 @@ if (path.basename(path.dirname(runDir)) === '.testdrive' && !fs.existsSync(gitig
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
-  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
 };
 let port, finished = false;
+// The saved results, or null when there are none. Read anew each time: another server on this run may have written them.
+// A damaged file throws, so it is never taken for an empty one and overwritten.
+function savedResults() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(runDir, 'results.json'), 'utf8'));
+  } catch (e) {
+    if (e.code === 'ENOENT') return null;
+    throw new Error('cannot read results.json, fix or move it: ' + e.message);
+  }
+}
+try { savedResults(); } catch (e) { fail(e.message); }
 
 function send(res, code, body = '', type = 'text/plain; charset=utf-8') {
   res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
@@ -158,9 +169,9 @@ function send(res, code, body = '', type = 'text/plain; charset=utf-8') {
 // The page's own policy: it loads nothing from other origins.
 // Any extension page may frame the checklist (the side panel in extension/ needs it); a website still cannot.
 const started = Date.now();
-const PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors chrome-extension:; base-uri 'none'; form-action 'none'";
+const PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors chrome-extension:; base-uri 'none'; form-action 'none'";
 // Types the page shows as thumbnails; any other attached or prepared file is sent as a download.
-const INLINE = /^(image\/(png|jpeg|gif|webp)|video\/)/;
+const INLINE = /^image\/(png|jpeg|gif|webp)/;
 function serveFile(res, file, { page = false, userFile = false } = {}) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return send(res, 404, 'not found');
@@ -169,7 +180,7 @@ function serveFile(res, file, { page = false, userFile = false } = {}) {
     if (page) headers['Content-Security-Policy'] = PAGE_CSP;
     if (userFile) {
       // An uploaded .html must never run on this origin: it could call the API and rewrite the run's results.
-      headers['Content-Security-Policy'] = "default-src 'none'; img-src 'self'; media-src 'self'; sandbox";
+      headers['Content-Security-Policy'] = "default-src 'none'; img-src 'self'; sandbox";
       if (!INLINE.test(type)) headers['Content-Disposition'] = 'attachment';
     }
     res.writeHead(200, headers);
@@ -211,8 +222,8 @@ async function handle(req, res) {
 
   if (req.method === 'GET') {
     if (p === '/') return serveFile(res, path.join(__dirname, 'page.html'), { page: true });
-    // started tells a resumed run from the page of the server it replaced: same name, same port, another process.
-    if (p === '/run') return send(res, 200, JSON.stringify({ name: runName, started }), TYPES['.json']);
+    // project and title name the run in the side panel's list; started tells a resumed run from the page of the server it replaced: same name, same port, another process.
+    if (p === '/run') return send(res, 200, JSON.stringify({ name: runName, started, project, title: steps.title }), TYPES['.json']);
     if (p === '/steps.json') return serveFile(res, path.join(runDir, 'steps.json'));
     if (p === '/results.json') {
       const file = path.join(runDir, 'results.json');
@@ -238,6 +249,10 @@ async function handle(req, res) {
       return send(res, 400, 'bad json');
     }
     const file = path.join(runDir, 'results.json');
+    const base = req.headers['x-testdrive-base'];
+    const saved = savedResults();
+    // A save based on another version is refused, or a stale copy of the page would undo it.
+    if (saved?.updatedAt && base !== undefined && base !== saved.updatedAt) return send(res, 412, JSON.stringify(saved), TYPES['.json']);
     fs.writeFileSync(file + '.tmp', JSON.stringify(data, null, 2));
     fs.renameSync(file + '.tmp', file);
     if (data.finished === true) {
@@ -286,17 +301,20 @@ function hyprFocusOnActivate(on) {
   }
   // Lua config (0.55+) takes eval; older hyprlang config takes keyword.
   const r = spawnSync('hyprctl', ['eval', `hl.config({ misc = { focus_on_activate = ${on} } })`], { encoding: 'utf8' });
-  if ((r.stdout || '').trim() !== 'ok') spawnSync('hyprctl', ['keyword', 'misc:focus_on_activate', on ? '1' : '0']);
+  if ((r.stdout || '').trim() === 'ok') return;
+  const old = spawnSync('hyprctl', ['keyword', 'misc:focus_on_activate', on ? '1' : '0'], { encoding: 'utf8' });
+  if (on && (old.stdout || '').trim() !== 'ok') console.error('testdrive: could not switch misc:focus_on_activate back on; run: hyprctl reload');
 }
 
 function openBrowser(url) {
   if (process.platform === 'darwin') return launch('open', ['-g', url]);
   if (process.platform === 'win32') return launch('cmd', ['/c', 'start', '', url]); // Windows has no reliable background open
   if (process.env.HYPRLAND_INSTANCE_SIGNATURE && hyprFocusOnActivate()) {
-    hyprFocusOnActivate(false);
     let restored = false;
     const restore = () => restored || ((restored = true), hyprFocusOnActivate(true));
     process.on('exit', restore);
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, () => process.exit(1)); // a signal alone skips 'exit'
+    hyprFocusOnActivate(false); // after the handlers: a signal during this call is then handled too
     setTimeout(restore, 1500).unref();
   }
   launch('xdg-open', [url]);

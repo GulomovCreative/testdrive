@@ -8,7 +8,7 @@ Your prompt gives you the run folder, what was built and why, the focus, the lan
 
 Read `git diff HEAD` (no commits yet: `git diff` and `git diff --cached`), the new untracked files (`git status --short`), and the templates, components and styles they touch. If your prompt names a base commit, the change is `git diff <base>` (it includes what is not committed yet): read that.
 
-Run `node "<facts.js>" "<project root>" "<run folder>"` (`facts.js` is next to this guide). It writes `<run folder>/facts.md`; its `texts` lines are the texts the change adds, with `file:line`. It matches patterns and sees only what is not committed, so add what it missed from the code and from the commits since the base.
+Run `node "<facts.js>" "<project root>" "<run folder>"` (`facts.js` is next to this guide; if your prompt names a base commit, add it as a third argument, or the committed part of the change is left out). It writes `<run folder>/facts.md`; its `texts` lines are the texts the change adds, with `file:line`. It matches patterns, so add what it missed from the code.
 
 List every thing a person can now see that they could not see before, or that looks different:
 

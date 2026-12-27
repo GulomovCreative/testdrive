@@ -4,13 +4,13 @@ Another helper has prepared a run: `steps.json`, `inventory.md`, `facts.md`, fil
 
 The method is a verification pass in two halves. First you decide, from the intent, the code and `facts.md` alone, what a complete check must show. Only then do you look at the steps and test them against that list and against the code, claim by claim. Asking the questions before reading the answers keeps the steps from steering you; the union of your list and the helper's steps is more complete than either.
 
-Your prompt gives you the run folder, what was built and why, the language of the steps, and what is running. The step limit is about 25.
+Your prompt gives you the run folder, what was built and why, the base commit if part of the work is committed, the language of the steps, and what is running. The step limit is about 25.
 
 ## 1. Read
 
 - The guide the first helper followed, `steps-guide.md` next to this file: its rules for steps hold for you too.
-- `facts.md` in the run folder: every UI text, limit, comparison, rounding, status code, UI state effect, branch and route of the diff, with `file:line`, extracted by a program. Missing: run `node "<facts.js next to this guide>" <project> <run folder>` first.
-- The change: `git diff HEAD` (no commits yet: `git diff` and `git diff --cached`), new untracked files of the feature (`git status --short`), and the code they call.
+- `facts.md` in the run folder: every UI text, limit, comparison, rounding, status code, UI state effect, branch and route of the diff, with `file:line`, extracted by a program. Missing: run `node "<facts.js next to this guide>" <project> <run folder>` first, with the base commit from your prompt as a third argument.
+- The change: `git diff HEAD` (no commits yet: `git diff` and `git diff --cached`; if your prompt names a base commit: `git diff <base>`, which includes what is not committed yet), new untracked files of the feature (`git status --short`), and the code they call.
 - Do not open `steps.json`, `inventory.md` or `report.txt` yet. Copy `steps.json` to `steps.before-review.json` if that copy is not there; never edit the copy.
 - Do not change the project, its data or the running app. You may read the data files and run pure functions of the code with `node -e` to recompute a number. Do not send requests that change data.
 

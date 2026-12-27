@@ -8,7 +8,7 @@ Your prompt gives you the run folder, what was built and why, the focus, the lan
 
 `git diff HEAD` (no commits yet: `git diff` and `git diff --cached`; if your prompt names a base commit: `git diff <base>`, which includes what is not committed yet), new untracked files of the feature (`git status --short`), and the code they touch: the handlers the new pages call, the shared code that answers (layout, sign-in, errors). Understand what a user of this feature can now do, and what can go wrong.
 
-Start with the facts a program can find: `node "<facts.js>" "<project root>" "<run folder>"` (`facts.js` is next to this guide). It writes `<run folder>/facts.md`: every user-facing text, limit, comparison, rounding call, status or error code, UI state effect (`disabled`, `hidden`, `value = ''`, `confirm`, `beforeunload`), branch and route in the diff, with `file:line`. It matches patterns, so it is where your stock list starts, not all of it: read the code around each line and add what it missed. If it fails, say so in your report and take stock by hand.
+Start with the facts a program can find: `node "<facts.js>" "<project root>" "<run folder>"` (`facts.js` is next to this guide; if your prompt names a base commit, add it as a third argument, or the committed part of the change is left out). It writes `<run folder>/facts.md`: every user-facing text, limit, comparison, rounding call, status or error code, UI state effect (`disabled`, `hidden`, `value = ''`, `confirm`, `beforeunload`), branch and route in the diff, with `file:line`. It matches patterns, so it is where your stock list starts, not all of it: read the code around each line and add what it missed. If it fails, say so in your report and take stock by hand.
 
 Before writing any step, write down from the code a stock list of what the change does. It is your map; it does not go into `steps.json`. Open it with 2–4 lines under `Promises`: what the task promises, in your own words, one promise per line (`P1 …`); each is a requirement and ends, like every entry, with the steps that check it. Then:
 
@@ -118,7 +118,7 @@ If your prompt names a source run, you are repeating some of its steps after fix
 - For each kept step, copy its media from `<source>/media/` into `<run folder>/files/` and add what was seen before:
 
   ```json
-  "previous": { "status": "fail", "comment": "500 in the console", "media": ["s2-1-1765464800000-c3d4.webm"] }
+  "previous": { "status": "fail", "comment": "500 in the console", "media": ["s2-1-1765464800000-c3d4.png"] }
   ```
 
   `status` and `comment` come from the source `results.json`; `media` lists the same files by bare name inside `files/` (drop the `media/` prefix). A source file that is missing: leave it out and say so in your report. The page shows this block above the status buttons.

@@ -231,3 +231,59 @@ test('ungroundedQuotes skips texts in a script the code does not have', () => {
   const steps = { scenarios: [{ id: 's1', steps: [{ id: 's1-1', do: 'x', expect: '`Корзина пуста`' }] }] };
   assert.deepEqual(ungroundedQuotes(steps, corpusOf([dir])), []);
 });
+
+test('a base commit: committed work counts as the change, together with what is not committed', () => {
+  const dir = repo();
+  const base = git(dir, 'rev-parse', 'HEAD').toString().trim();
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'the feature');
+  fs.appendFileSync(path.join(dir, 'server.js'), "alert('Ещё не в коммите');\n");
+  const without = facts(dir);
+  assert.doesNotMatch(without, /Корзина|bad_qty/, without);
+  const run = fs.mkdtempSync(path.join(os.tmpdir(), 'run-'));
+  const out = facts(dir, run, base);
+  assert.match(out, /server\.js:1 — texts: `Корзина`/, out);
+  assert.match(out, /server\.js:5 — .*422/, out);
+  assert.match(out, /static\/cart\.js:2 — /, out);
+  assert.match(out, /texts: `Ещё не в коммите`/, out);
+  assert.equal(fs.readFileSync(path.join(run, 'facts.md'), 'utf8'), out);
+});
+
+test('a base that is not a commit gets one line and no facts.md, and is never read as a git option', () => {
+  const dir = repo();
+  const run = fs.mkdtempSync(path.join(os.tmpdir(), 'run-'));
+  for (const base of ['no-such-commit', '--output=' + path.join(run, 'leak')]) {
+    assert.match(facts(dir, run, base), /^testdrive facts: base .* is not a commit here; no facts\n$/);
+  }
+  assert.deepEqual(fs.readdirSync(run), []);
+});
+
+test('page texts in PHP, Blade, Smarty and Astro templates are found, template code is not', () => {
+  const texts = (rel, src) => fileFacts(rel, src, null).filter((f) => f.kind === 'texts').map((f) => `${f.line} ${f.text.replace(/\$\{ *\}/g, '${}')}`);
+  assert.deepStrictEqual(texts('a.php', '<?php if ($n > 1): ?>\n<h1>Order history</h1>\n<p>You have <?= $n ?> new orders</p>\n<?php endif;'), ['2 Order history', '3 You have ${} new orders']);
+  assert.deepStrictEqual(texts('a.html', '<?php $n = 1; ?>\n<h1>Order history</h1>'), ['2 Order history']);
+  assert.deepStrictEqual(texts('a.blade.php', '@if (count($orders) > 0)\n{{-- a hidden note --}}\n<p>Hello again, {{ $name }}</p>\n@endif'), ['3 Hello again, ${}']);
+  assert.deepStrictEqual(texts('a.tpl', '{foreach $orders as $order}\n<p>Order placed on {$order.date}</p>\n<b>[[%shop.empty_cart]]</b>\n{/foreach}'), ['2 Order placed on ${}']);
+  assert.deepStrictEqual(texts('a.astro', '---\nconst total = items.length;\n---\n<h1>Order history</h1>'), ['4 Order history']);
+  assert.deepStrictEqual(texts('a.php', '<?php\nfunction total(array $items) { return count($items); }\n'), []);
+  // a value keeps its length, so the lines after it stay right; short texts around a value count
+  assert.deepStrictEqual(texts('b.php', '<p>Hi <?php echo $customer->name ?></p>\n<p>Second line</p>'), ['1 Hi ${}', '2 Second line']);
+  assert.deepStrictEqual(texts('b.blade.php', '<p>Total {{ $a }} items</p>\n@if (count($a) > 1) <p {!! $x !!}>Shown to admins</p> @endif'), ['1 Total ${} items', '2 Shown to admins']);
+  assert.deepStrictEqual(texts('b.tpl', "{* a hidden note *}\n[[!If? &subject=`[[+n]]` &then=`x y`]]\n{'!pdoPage' | snippet : ['limit' => 5]}\n<p>Total [[+sum]] sum</p>"), ['4 Total ${} sum']);
+  assert.deepStrictEqual(texts('b.html', '<script>const m = /^<?([^>]+)>?$/.exec(x)</script>\n<p>Text after the script</p>'), ['2 Text after the script']);
+});
+
+test('an empty base is refused, the empty tree works, and a refused base leaves no old facts.md', () => {
+  const dir = repo(), run = path.join(dir, '.testdrive', 'r'), md = path.join(run, 'facts.md');
+  assert.match(facts(dir, run, '4b825dc642cb6eb9a060e54bf8d69288fbee4904'), /Главная/); // the first commit's own text
+  assert.ok(fs.existsSync(md));
+  assert.match(facts(dir, run, ''), /is not a commit here; no facts\n$/);
+  assert.ok(!fs.existsSync(md));
+});
+
+test('a failing git diff is said, not taken for an empty change', () => {
+  const dir = repo();
+  const blob = execFileSync('git', ['rev-parse', 'HEAD:server.js'], { cwd: dir, encoding: 'utf8' }).trim();
+  fs.rmSync(path.join(dir, '.git', 'objects', blob.slice(0, 2), blob.slice(2)), { force: true });
+  assert.match(facts(dir), /^testdrive facts: git diff failed \(.+\); no facts\n$/);
+});

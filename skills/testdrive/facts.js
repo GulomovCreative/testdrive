@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Facts from the uncommitted change, found by plain lexing rather than by reading: page texts, limits, boundaries,
+// Facts from the change (what is not committed, or everything since a base commit), found by plain lexing rather than by reading: page texts, limits, boundaries,
 // rounding, status and error codes, UI effects, branches and routes, each with file:line.
-// Usage: node facts.js <project dir> [run dir]   (prints the list; with a run dir also writes <run dir>/facts.md)
+// Usage: node facts.js <project dir> [run dir] [base commit]   (prints the list; with a run dir also writes <run dir>/facts.md;
+// with a base commit the change is `git diff <base>`: the commits since it and what is not committed yet)
 // server.js --check requires this file for the facts.md and quote warnings, so nothing here runs on require.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -24,8 +25,8 @@ const MAX_FILE = 1024 * 1024;
 
 const SKIP_DIRS = new Set(['.testdrive', 'node_modules', '.git', 'dist', 'build', 'coverage', 'vendor', '.next', '.nuxt', '.svelte-kit', '.venv', 'venv', '__pycache__']);
 const SKIP_NAMES = /^(data\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|composer\.lock|Gemfile\.lock|Cargo\.lock|poetry\.lock|.*\.min\.(js|css)|.*\.map)$/i;
-const CODE_EXT = /\.(m?js|cjs|jsx|tsx?|mts|cts|json|vue|svelte|py|rb|php|go|java|kt|swift|cs)$/i;
-const HTML_EXT = /\.(html?|ejs|hbs|handlebars|njk|erb|twig|vue|svelte|jsx|tsx)$/i;
+const CODE_EXT = /\.(m?js|cjs|jsx|tsx?|mts|cts|json|vue|svelte|astro|py|rb|php|go|java|kt|swift|cs)$/i;
+const HTML_EXT = /\.(html?|ejs|hbs|handlebars|njk|erb|twig|tpl|vue|svelte|jsx|tsx)$/i;
 const TEST_FILE = /(^|\/)(__tests__|tests?|spec)\/|\.(test|spec)\.\w+$/i;
 const DATA_FILE = /(^|\/)(seed|seeds|fixtures?|mocks?|migrations?)[\w.-]*(\/|$)|(^|\/)seed\w*\.\w+$/i;
 
@@ -142,7 +143,8 @@ function userFacing(text, before) {
 // Texts, numeric attributes and form routes in an HTML fragment that starts at `base` in the file.
 // `jsx`: the fragment is a whole JS module, so a run is a text only right after an opening tag or right before a
 // closing one; the rest is code between elements.
-function htmlFacts(frag, base, add, jsx = false) {
+// `blanked`: withoutTags has removed the template code, so what looks like code around a `${ }` is text.
+function htmlFacts(frag, base, add, jsx = false, blanked = false) {
   const re = /<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1>|<\/?([a-zA-Z][\w-]*)((?:[^<>"']|"[^"]*"|'[^']*')*)>/g;
   let last = 0; let m; let opened = false;
   const textRun = (a, b) => {
@@ -150,7 +152,7 @@ function htmlFacts(frag, base, add, jsx = false) {
     const t = norm(decode(piece));
     if (!t || !/\p{L}{2}/u.test(t.replace(/\$\{[^}]*\}/g, ''))) return;
     if (!NON_LATIN.test(t) && !/[A-Za-z]{2,}.*\s|\s.*[A-Za-z]{2,}|^[A-Z][a-z]+$/.test(t)) return;
-    if (/^[\s$\{\}\w.()?:'"`|&!=<>+-]*$/.test(t) && /\$\{/.test(t) && !NON_LATIN.test(t.replace(/\$\{[^}]*\}/g, ''))) return;
+    if (!blanked && /^[\s$\{\}\w.()?:'"`|&!=<>+-]*$/.test(t) && /\$\{/.test(t) && !NON_LATIN.test(t.replace(/\$\{[^}]*\}/g, '')) && !/[A-Za-z]{2,} [A-Za-z]{2,}/.test(t.replace(/\$\{[^}]*\}/g, '|'))) return;
     const lead = piece.length - piece.trimStart().length;
     add('texts', base + a + lead, t);
   };
@@ -221,7 +223,7 @@ function leftExpr(masked, end, logic = true) {
 }
 
 // Facts found in one line of code (masked: strings blanked; raw: the original line).
-function lineFacts(masked, raw, add, { data }) {
+function lineFacts(masked, raw, add) {
   const taken = []; // [from, to) ranges already reported, so a number is not listed twice
   const free = (a, b) => !taken.some(([x, y]) => a < y && b > x);
   const put = (kind, at, text, a = at, b = at + 1) => { if (text) { add(kind, at, text); taken.push([a, b]); } };
@@ -267,15 +269,13 @@ function lineFacts(masked, raw, add, { data }) {
     if (/^-?[01]$/.test(m[2]) || !free(m.index, m.index + m[0].length)) continue;
     put('limits', m.index, clip(raw.slice(m.index, m.index + m[0].length)), m.index, m.index + m[0].length);
   }
-  if (!data) {
-    // a literal number in arithmetic (prices, rates, durations), once per line
-    const ar = new RegExp(`(?:[*/%]|[^+\\-][+\\-])\\s*(\\d[\\d_]*(?:\\.\\d+)?)(?![\\w.])|(?<![\\w$.\\]])(\\d[\\d_]*(?:\\.\\d+)?)\\s*(?:[*/%]|[+\\-](?![+\\-=]))`, 'g');
-    for (m of masked.matchAll(ar)) {
-      const v = m[1] || m[2]; const at = m.index + m[0].indexOf(v);
-      if (/^[01]$/.test(v) || !free(at, at + v.length)) continue;
-      put('limits', at, clip(raw.slice(0, masked.trimEnd().length).trim()), at, at + v.length);
-      break;
-    }
+  // a literal number in arithmetic (prices, rates, durations), once per line
+  const ar = new RegExp(`(?:[*/%]|[^+\\-][+\\-])\\s*(\\d[\\d_]*(?:\\.\\d+)?)(?![\\w.])|(?<![\\w$.\\]])(\\d[\\d_]*(?:\\.\\d+)?)\\s*(?:[*/%]|[+\\-](?![+\\-=]))`, 'g');
+  for (m of masked.matchAll(ar)) {
+    const v = m[1] || m[2]; const at = m.index + m[0].indexOf(v);
+    if (/^[01]$/.test(v) || !free(at, at + v.length)) continue;
+    put('limits', at, clip(raw.slice(0, masked.trimEnd().length).trim()), at, at + v.length);
+    break;
   }
   // UI effects
   const ui = [
@@ -335,17 +335,35 @@ function lineFacts(masked, raw, add, { data }) {
   }
 }
 
+// The HTML of a PHP, Blade or Smarty/MODX template, same length and line breaks: tags that print a value become
+// `${ }`, as in a JS template, and the rest of the template code is blanked.
+function withoutTags(rel, src) {
+  const blank = (s) => s.replace(/[^\n]/g, ' ');
+  const value = (s) => '${' + blank(s.slice(3)) + '}';
+  // Outside .php only a whole `<?php … ?>`, `<?= … ?>` or `<?xml … ?>` counts: `<?` alone may be a regex in a script.
+  let out = /\.php$/i.test(rel)
+    ? src.replace(/<\?(?:=|php\s+echo\b)[\s\S]*?(?:\?>|$)/g, value).replace(/<\?[\s\S]*?(?:\?>|$)/g, blank)
+    : src.replace(/<\?(?:=|php\s+echo\b)[\s\S]*?\?>/g, value).replace(/<\?(?:php|xml)\b[\s\S]*?\?>/g, blank);
+  if (/\.blade\.php$/i.test(rel)) {
+    // a directive with its arguments, brackets inside them up to two deep
+    out = out.replace(/\{\{--[\s\S]*?--\}\}|(?<![\w@])@\w+(?:[ \t]*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?/g, blank).replace(/\{\{[\s\S]*?\}\}|\{!![\s\S]*?!!\}/g, value);
+  }
+  if (/\.tpl$/i.test(rel)) {
+    for (let was; was !== out;) { was = out; out = out.replace(/\[\[[^[\]]*\]\]/g, value); } // MODX tags nest: the inner ones first
+    out = out.replace(/\{\*[\s\S]*?\*\}|(?<!\$)\{\/?[a-z][^{}]*\}/gi, blank).replace(/(?<!\$)\{[$'"][^{}]*\}/g, value);
+  }
+  return out;
+}
+
 // Facts of one file. `lines`: set of added line numbers, or null for all.
 function fileFacts(rel, src, lines) {
   const facts = [];
   const starts = lineStarts(src);
   const want = (line) => !lines || lines.has(line);
   if (DATA_FILE.test(rel)) return facts; // seed data and fixtures: what is stored, not what the change does
-  const data = false;
   const add = (kind, off, text) => {
     const line = lineOf(starts, off);
     if (!want(line)) return;
-    if (kind === 'texts' && data) return; // seed data is not page text
     facts.push({ kind, file: rel, line, text: String(text).replace(/`/g, "'") });
   };
   const code = CODE_EXT.test(rel);
@@ -367,15 +385,16 @@ function fileFacts(rel, src, lines) {
       const v = norm(unescape(s.raw));
       if (userFacing(v, before)) add('texts', s.start + 1 + (s.raw.length - s.raw.trimStart().length), v);
     }
-    if (/\.(jsx|tsx|vue|svelte)$/i.test(rel)) htmlFacts(masked, 0, (kind, off, text) => { if (kind !== 'texts' || NON_LATIN.test(text) || /\s/.test(text)) add(kind, off, text); }, /\.[jt]sx$/i.test(rel));
+    if (/\.(jsx|tsx|vue|svelte|astro)$/i.test(rel)) htmlFacts(masked, 0, (kind, off, text) => { if (kind !== 'texts' || NON_LATIN.test(text) || /\s/.test(text)) add(kind, off, text); }, /\.([jt]sx|astro)$/i.test(rel));
+    if (/\.php$/i.test(rel)) htmlFacts(withoutTags(rel, src), 0, add, false, true);
   } else if (html) {
-    htmlFacts(src, 0, add);
+    htmlFacts(withoutTags(rel, src), 0, add, false, true);
     masked = lex(src, { slashComments: false }).masked; // inline handlers and scripts: strings blanked only
   } else return facts;
   const rawLines = src.split('\n'); const maskedLines = masked.split('\n');
   rawLines.forEach((raw, i) => {
     if (!want(i + 1) || raw.length > 2000) return;
-    lineFacts(maskedLines[i] || '', raw, (kind, off, text) => facts.push({ kind, file: rel, line: i + 1, text: String(text).replace(/`/g, "'") }), { data });
+    lineFacts(maskedLines[i] || '', raw, (kind, off, text) => facts.push({ kind, file: rel, line: i + 1, text: String(text).replace(/`/g, "'") }));
   });
   return facts;
 }
@@ -383,16 +402,21 @@ function fileFacts(rel, src, lines) {
 const skipPath = (rel) => rel.split('/').some((p) => SKIP_DIRS.has(p)) || SKIP_NAMES.test(path.basename(rel)) || TEST_FILE.test(rel);
 const isBinary = (buf) => buf.subarray(0, 8000).includes(0);
 
-// The uncommitted change: { root, files: [{ rel, lines: Set|null }] }, or { note } when there is none to read.
-function readChange(dir) {
+// The change against `from` (default HEAD: what is not committed): { root, files: [{ rel, lines: Set|null }] }, or { note } when there is none to read.
+function readChange(dir, from) {
   const git = (...args) => execFileSync('git', ['-C', dir, '-c', 'core.quotePath=false', ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
   let root;
   try { root = git('rev-parse', '--show-toplevel').trim(); } catch { return { note: `testdrive facts: ${dir} is not a git repository; no facts` }; }
   const files = new Map();
   let base = 'HEAD';
   try { git('rev-parse', '--verify', '-q', 'HEAD'); } catch { base = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'; } // no commits yet: against the empty tree
+  if (from !== undefined) {
+    // Resolved to a tree (so the empty tree works too, for work that starts at the first commit), and never with a leading `-`: git diff must not take the base for an option.
+    // A bad base is said out loud: falling back to HEAD would quietly drop the committed work again.
+    try { if (from.startsWith('-')) throw 0; base = git('rev-parse', '--verify', '-q', from + '^{tree}').trim(); } catch { return { note: `testdrive facts: base ${from} is not a commit here; no facts` }; }
+  }
   let diff = '';
-  try { diff = execFileSync('git', ['-C', root, '-c', 'core.quotePath=false', 'diff', base, '--no-color', '--no-ext-diff', '--no-renames', '-U0', '--src-prefix=a/', '--dst-prefix=b/', '--'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { diff = ''; }
+  try { diff = execFileSync('git', ['-C', root, '-c', 'core.quotePath=false', 'diff', base, '--no-color', '--no-ext-diff', '--no-renames', '-U0', '--src-prefix=a/', '--dst-prefix=b/', '--'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return { note: `testdrive facts: git diff failed (${String(e.stderr || e.message).trim().split('\n')[0]}); no facts` }; }
   // Header lines are read only before the first hunk of a file, so a removed line `-- x` is not taken for one.
   // Git puts a tab after a name with a space in it.
   const name = (p) => (p === '/dev/null' ? null : p.replace(/\t$/, '').replace(/^"?[ab]\//, '').replace(/"$/, ''));
@@ -414,8 +438,8 @@ function readChange(dir) {
   return { root, removed, files: [...files].filter(([rel, lines]) => !skipPath(rel) && (lines === null || lines.size)).map(([rel, lines]) => ({ rel, lines })) };
 }
 
-function collect(dir) {
-  const change = readChange(dir);
+function collect(dir, base) {
+  const change = readChange(dir, base);
   if (change.note) return change;
   const facts = [];
   for (const { rel, lines } of change.files) {
@@ -558,9 +582,12 @@ module.exports = { lex, fileFacts, collect, render, parseTexts, literalPart, unc
 if (require.main === module) {
   try {
     const dir = process.argv[2];
-    if (!dir) { console.log('usage: node facts.js <project dir> [run dir]'); process.exit(0); }
-    const res = collect(path.resolve(dir));
-    if (res.note) { console.log(res.note); process.exit(0); }
+    if (!dir) { console.log('usage: node facts.js <project dir> [run dir] [base commit]'); process.exit(0); }
+    const res = collect(path.resolve(dir), process.argv[4]);
+    if (res.note) {
+      if (process.argv[3]) fs.rmSync(path.join(process.argv[3], 'facts.md'), { force: true }); // one from an earlier call would pass for this change's
+      console.log(res.note); process.exit(0);
+    }
     const md = render(res);
     process.stdout.write(md);
     if (process.argv[3]) {

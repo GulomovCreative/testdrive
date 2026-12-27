@@ -36,7 +36,7 @@ The person only checks. Everything a machine can do before the check — startin
 3. **Have a helper write the steps**, so drafts, data commands and the steps file stay out of this session. Use the Agent tool (general-purpose, foreground) with a prompt that contains:
    - the absolute run folder: `.testdrive/<YYYY-MM-DD-HHMM>-<slug>/` (local time; slug: a few lowercase latin words for the feature, joined by `-`);
    - 3–8 lines on what was built and why, the user's focus, and the language of this conversation (steps are written in it);
-   - if part of the work is already committed: the base commit, the one before the first commit of this work (the helper reads `git diff <base>` and gives it to `facts.js`; without it a committed change looks empty);
+   - if part of the work is already committed: the base commit, the one before the first commit of this work, or the empty tree `4b825dc642cb6eb9a060e54bf8d69288fbee4904` when that is the repository's first commit (the helper reads `git diff <base>` and gives it to `facts.js`; without it a committed change looks empty);
    - what is running: addresses, logins, how the data is reached (database, API, console command);
    - "Read `${CLAUDE_SKILL_DIR}/steps-guide.md` first and follow it." In a tour, `tour-guide.md` in place of `steps-guide.md`.
 

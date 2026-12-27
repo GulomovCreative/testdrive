@@ -62,6 +62,8 @@ test('serves page, steps and run name', async (t) => {
   assert.deepEqual(await (await fetch(s.url + 'steps.json')).json(), STEPS);
   const run = await (await fetch(s.url + 'run')).json();
   assert.equal(run.name, RUN);
+  assert.equal(run.title, STEPS.title);
+  assert.match(run.project, /^td-/); // the folder that holds .testdrive/
   assert.equal(typeof run.started, 'number');
   assert.deepEqual(await (await fetch(s.url + 'results.json')).json(), {});
 });
@@ -448,4 +450,29 @@ test('attachments: screenshots show inline, anything else (a video from an older
     assert.match(r.headers.get('content-security-policy'), /sandbox/, name);
   }
   assert.match((await fetch(s.url)).headers.get('content-security-policy'), /frame-ancestors chrome-extension:;/);
+});
+
+test('refuses a save based on results another copy has replaced, also after a restart', async (t) => {
+  const dir = makeRun();
+  let s = await startServer(dir);
+  t.after(() => s.child.kill());
+  const save = (base, data) => put(s, 'results.json', JSON.stringify(data), { 'X-Testdrive-Base': base });
+  const first = { updatedAt: 'v1', steps: { 's1-1': { status: 'fail' } } };
+  assert.equal((await save('', first)).status, 204);
+  const stale = await save('', { updatedAt: 'v2', finished: true, steps: {} });
+  assert.equal(stale.status, 412);
+  assert.deepEqual(await stale.json(), first); // the page merges its steps into these
+  s.child.kill();
+  await s.exited;
+  s = await startServer(dir);
+  assert.equal((await save('', { updatedAt: 'v2', steps: {} })).status, 412);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'results.json'), 'utf8')), first);
+  assert.equal((await save('v1', { updatedAt: 'v2', steps: {} })).status, 204);
+});
+
+test('fails on a damaged results.json instead of taking it for an empty one', async () => {
+  const dir = makeRun();
+  fs.writeFileSync(path.join(dir, 'results.json'), '{"steps":');
+  await rejected(run(dir), 'cannot read results.json');
+  assert.equal(fs.readFileSync(path.join(dir, 'results.json'), 'utf8'), '{"steps":');
 });

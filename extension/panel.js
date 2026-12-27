@@ -13,7 +13,7 @@ function say(title, text) {
 if (ru) say('Прогона пока нет', 'Запустите `/testdrive` в сессии. Когда прогон будет готов, чеклист появится здесь сам.');
 else say('No run yet', 'Start `/testdrive` in your session. Once the run is ready, the checklist shows up here by itself.');
 
-let calls = 0, applied = 0, shown;
+let calls = 0, applied = 0, shown, current; // shown: origin and start time of the run in the panel; current: what /run said about it
 const back = document.getElementById('back');
 back.textContent = ru ? 'Вернуться к прогону' : 'Back to the run';
 back.onclick = () => { frame.hidden = false; hint.hidden = true; };
@@ -53,13 +53,49 @@ async function show(tab, mine = ++calls) {
   hint.hidden = true;
   if (key === shown) return true;
   shown = key;
+  current = run;
   frame.title = tab.title;
   frame.src = origin + '/';
   return true;
 }
 
+// A link of the checklist goes to the tab the app is in, not to a new one each time: the tab in front if it shows the app,
+// else the one a link opened before, else any tab with the app. Addresses other than localhost are not visible here,
+// so for those only the tab opened before is known.
+let opened;
+async function openLink(url, spare) { // spare: a tab to use when the app has none
+  const { origin } = new URL(url);
+  const isApp = (t) => !!t.url && new URL(t.url).origin === origin;
+  const tabs = await chrome.tabs.query({ currentWindow: true });
+  const tab = tabs.find((t) => t.active && isApp(t)) || tabs.find((t) => t.id === opened) || tabs.find(isApp) || spare;
+  opened = (tab ? await chrome.tabs.update(tab.id, { url, active: true }) : await chrome.tabs.create({ url })).id;
+}
+// The run's own tab only repeats what the panel shows: it goes to the app, at the first step's address. Once per run,
+// so a run page opened on purpose later stays.
+async function toApp(tab) {
+  const [origin] = shown.split(' ');
+  if (new URL(tab.url).origin !== origin || localStorage.getItem('sent') === shown) return;
+  if (tab.windowId !== (await chrome.windows.getCurrent()).id) return; // the panel is in another window
+  const key = shown;
+  let steps;
+  try {
+    steps = await (await fetch(origin + '/steps.json', { cache: 'no-store' })).json();
+  } catch {
+    return;
+  }
+  const url = [...steps.scenarios.flatMap((s) => s.steps), ...(steps.prepared || [])].map((x) => x.url).find(Boolean);
+  if (!url || localStorage.getItem('sent') === key) return;
+  localStorage.setItem('sent', key);
+  await openLink(url, tab);
+  if (opened !== tab.id) await chrome.tabs.remove(tab.id); // the app had a tab already
+}
+addEventListener('message', (e) => {
+  const url = e.data?.testdriveOpen;
+  if (e.source === frame.contentWindow && /^https?:\/\//i.test(url)) openLink(url);
+});
+
 // No tab is needed: every run's server listens on one of these ports (preferredPort and TRIES in server.js),
-// so the panel looks for it there, at once and then every few seconds while it has no live run to show.
+// so the panel looks for runs there.
 const FIRST_PORT = 4747, PORTS = 120;
 async function running(origin) {
   try {
@@ -70,30 +106,72 @@ async function running(origin) {
     return null;
   }
 }
+// The live runs, when there is a choice. A finished run stays in the list while it is in the panel.
+const select = document.getElementById('runs');
+select.ariaLabel = ru ? 'Прогон' : 'Run';
+let runs = [], listed = '';
+const keyOf = (r) => r.origin + ' ' + r.started;
+function list() {
+  const all = !shown || runs.some((r) => keyOf(r) === shown) ? runs : [{ ...current, origin: shown.split(' ')[0] }, ...runs];
+  const options = all.map((r) => [keyOf(r), [r.project, r.title || r.name].filter(Boolean).join(' · ')]);
+  select.hidden = all.length < 2;
+  if (JSON.stringify(options) !== listed) { // an unchanged list may be open right now
+    listed = JSON.stringify(options);
+    select.replaceChildren(...options.map(([value, textContent]) => Object.assign(document.createElement('option'), { value, textContent })));
+  }
+  if (select.value !== (shown || '')) select.value = shown || '';
+}
+const showRun = (key) => show({ url: key.split(' ')[0] + '/', title: 'testdrive' });
+select.onchange = async () => { await showRun(select.value); list(); };
+
+// `all`: look for other runs also while the one in the panel is live.
 let scanning = false;
-async function scan() {
+async function scan(all) {
   if (scanning) return;
   scanning = true;
   try {
-    // The run in the panel is still up (also behind the hint): nothing to look for, and other apps on these ports are left alone.
-    if (shown && (await running(shown.split(' ')[0]))) return;
+    const live = shown && (await running(shown.split(' ')[0]));
+    if (live && !all) return;
     const found = await Promise.all(Array.from({ length: PORTS }, async (_, i) => {
       const origin = 'http://127.0.0.1:' + (FIRST_PORT + i);
       const run = await running(origin);
-      return run && { origin, started: run.started || 0 }; // no `started`: an older server, after the newer ones
+      return run && { ...run, origin, started: run.started || 0 }; // no `started`: an older server, after the newer ones
     }));
-    const newest = found.filter(Boolean).sort((a, b) => b.started - a.started)[0];
-    if (newest) await show({ url: newest.origin + '/', title: 'testdrive' });
+    runs = found.filter(Boolean).sort((a, b) => b.started - a.started);
+    // The panel moves on by itself only to a later run of the same project: another session's run is for the person to pick.
+    const next = !live && runs.find((r) => !current || (r.project === current.project && r.started > current.started));
+    if (next) await showRun(next.origin);
+    list();
+    if (shown) localStorage.setItem('shown', shown); // the panel opened again comes back to this run
   } finally {
     scanning = false;
   }
 }
 
+// A run's tab loaded: it comes into the panel, unless a live run is there; then it only joins the list.
+async function loaded(tab) {
+  if (!tab.url || !/testdrive$/.test(tab.title || '')) return;
+  const origin = shown?.split(' ')[0];
+  if (shown && new URL(tab.url).origin !== origin && (await running(origin))) return scan(true);
+  if (!(await show(tab))) return;
+  list();
+  await toApp(tab);
+}
+
 chrome.tabs.query({ url: ['http://127.0.0.1/*', 'http://localhost/*'] }).then(async (tabs) => {
-  tabs.sort((a, b) => b.active - a.active || b.id - a.id); // the tab in front, then the newest
-  for (const tab of tabs) if (applied || (await show(tab, 0))) break; // applied: a tab that loaded meanwhile got there first
-  await scan();
-  setInterval(scan, 3000);
+  // The tab in front, then the run that was here last, then the newest tab.
+  tabs.sort((a, b) => b.active - a.active || b.id - a.id);
+  const front = tabs.filter((t) => t.active), last = localStorage.getItem('shown');
+  for (const tab of front) {
+    if (applied) break; // a tab that loaded meanwhile got there first
+    if (!(await show(tab, 0))) continue;
+    await toApp(tab);
+    break;
+  }
+  if (!shown && last && (await running(last.split(' ')[0]))?.started === Number(last.split(' ')[1])) await showRun(last);
+  for (const tab of tabs) if (shown || applied || (await show(tab, 0))) break;
+  await scan(true);
+  let tick = 0;
+  setInterval(() => scan(++tick % 5 === 0), 3000); // with a live run in the panel the other ports are asked every 15 seconds
 });
-// A run's tab loading (a new run, a recheck, a resume) brings that run into the panel at once.
-chrome.tabs.onUpdated.addListener((id, info, tab) => { if (info.status === 'complete') show(tab); });
+chrome.tabs.onUpdated.addListener((id, info, tab) => { if (info.status === 'complete') loaded(tab); });

@@ -465,7 +465,9 @@ const $ = (id) => document.getElementById(id);
 if (document.documentElement.classList.contains('panel')) document.querySelector('footer').after(document.querySelector('.topbar')); // moved, not reordered in CSS: Tab follows the eye
 const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : null); // no javascript: or file: links from steps.json
 
-let localNewer = false, runName, steps, order = [], results, activeId, saveTimer, retryTimer, offline = false, foreign = false, finishArmed = false;
+let saved = {}, pending = {}; // the server's results as last seen; edits it does not have yet: step id ('' for the notes) -> { at, was, value }
+let finishing = false, ended = false; // Finish was pressed; Finish got through
+let runName, steps, order = [], results, activeId, saveTimer, retryTimer, offline = false, foreign = false, finishArmed = false;
 const els = {}; // step id -> { root, node, index, tag, buttons, comment, media }
 let notesMedia; // the general notes' attachment strip; in mediaOf, setMedia, paintMedia, attachRow, acceptDrops and upload a null id means the notes
 let notesLast = false; // the last click or focus was inside the general notes, so a paste belongs to them
@@ -623,7 +625,7 @@ function render() {
         { class: 'seg ' + s, type: 'button', 'aria-pressed': 'false', onclick: () => setStatus(st.id, s, true) },
         el('span', { class: 'dot' }), T[s], el('kbd', {}, s === 'skip' ? 's' : String(STATUSES.indexOf(s) + 1))))));
       const comment = el('textarea', { placeholder: T.comment, 'aria-label': T.comment,
-        oninput: () => { entry(st.id).comment = comment.value; changed(); } });
+        oninput: () => { entry(st.id).comment = comment.value; changed(st.id); } });
       const media = el('div', { class: 'media' }), attach = attachRow(st.id);
       const open = safeUrl(st.url) ? el('a', { class: 'btn btn-outline btn-sm', href: st.url, target: '_blank', rel: 'noopener' }, icon('external'), T.open) : null;
       const expect = el('div', { class: 'expect' },
@@ -643,7 +645,7 @@ function render() {
     });
   });
   const notes = el('textarea', { placeholder: T.notesHint, 'aria-label': T.notes,
-    oninput: () => { results.note = notes.value; changed(); } });
+    oninput: () => { results.note = notes.value; changed(null); } });
   notes.value = results.note || '';
   const notesRoot = el('section', { class: 'notes' }, el('h2', { class: 'prepared-title' }, T.notes),
     el('div', { class: 'steps notes-card' }, notes, (notesMedia = el('div', { class: 'media' })), attachRow(null)));
@@ -675,7 +677,7 @@ const setMedia = (id, list) => { if (id == null) results.noteMedia = list; else 
 // something is already there (a comment, a file dropped or pasted on the step); `c` opens them too.
 function paintExtras(id, open) {
   const s = statusOf(id), e = els[id];
-  e.comment.hidden = e.attach.hidden = !(open || s === 'issue' || s === 'fail' || s === 'skip' || results.steps[id]?.comment || mediaOf(id).length);
+  e.comment.hidden = e.attach.hidden = !(open || document.activeElement === e.comment || s === 'issue' || s === 'fail' || s === 'skip' || results.steps[id]?.comment || mediaOf(id).length);
 }
 
 function paintMedia(id) {
@@ -685,7 +687,7 @@ function paintMedia(id) {
       onclick: () => {
         setMedia(id, mediaOf(id).filter((m) => m !== p));
         paintMedia(id);
-        changed(); // the file stays on disk until Finish, which drops what the results no longer list
+        changed(id); // the file stays on disk until Finish, which drops what the results no longer list
       } }, icon('x')))));
 }
 
@@ -706,12 +708,14 @@ function acceptDrops(node, id) {
   });
 }
 
-const preview = (p) => el('button', { class: 'thumb-open', type: 'button', title: T.view, 'aria-label': T.view, 'data-src': p,
+// The types server.js shows inline; anything else it sends as a download.
+const isImage = (p) => /\.(png|jpe?g|gif|webp)$/i.test(p);
+const preview = (p) => !isImage(p) ? el('a', { class: 'btn btn-outline btn-sm', href: p, download: '', title: T.download }, icon('download'), p.split('/').pop()) : el('button', { class: 'thumb-open', type: 'button', title: T.view, 'aria-label': T.view, 'data-src': p,
   onclick: (e) => openViewer(e.currentTarget) },
   el('img', { src: p, alt: p }), thumbIcon('expand'));
 const thumbIcon = (name) => { const i = icon(name); i.classList.add(name); return i; };
 
-// Full-screen viewer: pages through every attachment on the page in page order, this run's and last run's (recheck), wrapping at both ends.
+// Full-screen viewer: pages through every image on the page in page order, this run's and last run's (recheck), wrapping at both ends.
 // An upload that finishes meanwhile repaints the thumbs, so the shown one is found again by its file.
 let viewing = null;
 const liveThumbs = () => [...document.querySelectorAll('.thumb-open')];
@@ -774,19 +778,85 @@ function setStatus(id, s, fromClick) {
   if (e.status === s) delete e.status;
   else e.status = s;
   paintStep(id);
-  changed();
+  changed(id);
   if (!e.status || fromClick) return;
   if (s === 'pass' || s === 'skip') move(1);
   else els[id].comment.focus();
 }
 
-// --- saving: localStorage at once, server debounced; the newer updatedAt wins on load; other open copies of the run
-// pick each save up in the storage listener below
+// --- saving. The page shows `saved` with `pending` on top, and every save sends exactly that with the version `saved` has.
+// Both live in localStorage, so copies in this browser share them (the storage listener below) and a reload keeps the
+// edits. A copy in another browser meets this one only at the server, which answers 412 to a save based on an old version.
 const storeKey = () => 'testdrive:' + runName;
-function changed() {
-  results.finished = false;
-  results.updatedAt = new Date().toISOString();
-  localStorage.setItem(storeKey(), JSON.stringify(results));
+const pendingKey = () => storeKey() + ':unsaved';
+const partOf = (r, key) => (key ? r.steps?.[key] : { note: r.note, noteMedia: r.noteMedia });
+
+let storeFailed = false; // localStorage is full or blocked: `pending` then lives only here
+function store(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+function readPending() {
+  if (!storeFailed) pending = JSON.parse(localStorage.getItem(pendingKey()) || '{}');
+}
+function writePending(next) {
+  pending = next;
+  storeFailed = !store(pendingKey(), pending);
+}
+
+// One step (or the notes) changed here and elsewhere: a field not touched here takes their value, and attachments
+// added on either side stay. When both changed the same field, this copy's value wins.
+function combine(was = {}, mine = {}, theirs = {}) {
+  const out = {};
+  for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
+    const w = was[k], m = mine[k], t = theirs[k];
+    let v = m === w ? t : m;
+    if (Array.isArray(m) || Array.isArray(t)) {
+      const [ws, ms, ts] = [w, m, t].map((x) => x || []);
+      v = [...ts.filter((x) => ms.includes(x) || !ws.includes(x)), ...ms.filter((x) => !ts.includes(x) && !ws.includes(x))];
+    }
+    if (v !== undefined) out[k] = v;
+  }
+  return out;
+}
+
+function overlay() {
+  const out = structuredClone(saved);
+  out.steps ||= {};
+  for (const [key, p] of Object.entries(pending)) {
+    const part = combine(p.was, p.value, partOf(out, key));
+    if (key) out.steps[key] = part;
+    else Object.assign(out, part);
+  }
+  return out;
+}
+
+// The server's results replace the ones seen before; the edits here now build on them.
+function rebase(theirs) {
+  saved = theirs;
+  readPending();
+  const merged = overlay();
+  writePending(Object.fromEntries(Object.entries(pending).map(([key, p]) => [key, { at: p.at, was: partOf(saved, key), value: partOf(merged, key) }])));
+}
+
+function show() {
+  results = overlay();
+  const fill = (field, value = '') => { if (field.value !== value) field.value = value; }; // an unchanged field keeps its caret
+  for (const id of order) { paintStep(id); fill(els[id].comment, results.steps[id]?.comment); }
+  fill(document.querySelector('.notes textarea'), results.note);
+  paintMedia(null);
+  paintHeader();
+}
+
+function changed(id) { // null: the notes
+  const key = id ?? '';
+  readPending();
+  const was = key in pending ? pending[key].was : partOf(saved, key);
+  writePending({ ...pending, [key]: { at: Date.now() + Math.random(), was, value: structuredClone(partOf(results, key)) } });
   finishArmed = false;
   $('finish').classList.remove('armed');
   paintHeader();
@@ -794,22 +864,38 @@ function changed() {
   saveTimer = setTimeout(flush, 300);
 }
 
-function put(path, body) {
-  return fetch(path, { method: 'PUT', body, headers: { 'X-Testdrive-Run': runName } });
+function put(path, body, headers) {
+  return fetch(path, { method: 'PUT', body, headers: { 'X-Testdrive-Run': runName, ...headers } });
 }
 
-async function flush() {
+// One save at a time: each builds on the version the previous one left.
+let saving = Promise.resolve();
+const flush = () => (saving = saving.then(save, save));
+
+async function save() {
+  if (ended) return true;
   if (foreign || document.body.classList.contains('finished')) return false; // the run is over; a late save has nowhere to go
-  let r;
+  readPending();
+  const sent = pending, body = { ...overlay(), finished: finishing, updatedAt: new Date().toISOString() };
+  let r, answer;
   try {
-    r = await put('results.json', JSON.stringify(results));
+    r = await put('results.json', JSON.stringify(body), { 'X-Testdrive-Base': saved.updatedAt || '' });
+    answer = r.status === 412 ? await r.json() : r.ok ? null : await r.text();
   } catch {
     setBanner('offline');
     return false;
   }
   if (r.status === 409) return setBanner('foreign'), false;
+  if (r.status === 412) return rebase(answer), show(), save();
   // The server answered but could not save (a full disk, say): telling the user it is unreachable would send them to resume for nothing.
-  if (!r.ok) return setBanner('saveFailed', `${r.status} ${await r.text()}`), false;
+  if (!r.ok) return setBanner('saveFailed', `${r.status} ${answer}`), false;
+  ended = body.finished;
+  saved = body;
+  store(storeKey(), saved); // before the edits are dropped: a copy that hears of it in between must not lose them
+  readPending();
+  const left = {};
+  for (const [key, p] of Object.entries(pending)) if (p.at !== sent[key]?.at) left[key] = sent[key] ? { ...p, was: partOf(saved, key) } : p; // edited meanwhile
+  writePending(left);
   setBanner(null);
   return true;
 }
@@ -851,7 +937,7 @@ async function sendFile(id, file) {
   if (!r.ok) return toast('error', T.uploadFailed, { id: tid, description: `${label}: ${r.status} ${r.text}` });
   setMedia(id, [...mediaOf(id), 'media/' + name]);
   paintMedia(id);
-  changed();
+  changed(id);
   toast('success', T.attached, { id: tid, description: `${id == null ? T.notes : `${T.step} ${els[id].index}`}: ${label}` }); // says where it went: a paste picks the target itself
 }
 
@@ -880,10 +966,10 @@ async function finish() {
     return;
   }
   clearTimeout(saveTimer);
-  results.finished = true;
-  results.updatedAt = new Date().toISOString();
-  if (!(await flush())) { results.finished = false; return toast('error', T.finishFailed); }
-  localStorage.setItem(storeKey(), JSON.stringify(results)); // only now: another open copy goes to its done screen on this
+  finishing = document.body.inert = true; // no edits while the last save is on its way
+  await flush();
+  finishing = document.body.inert = false;
+  if (!ended) return toast('error', T.finishFailed); // not the save's own answer: only a save that carried Finish ends the run
   showDone();
 }
 
@@ -894,18 +980,14 @@ function showDone() {
   window.scrollTo(0, 0);
 }
 
-// The same run open twice (a second tab, the browser's side panel): each copy saves the whole results,
-// so take what the other one saved, or the next save here would undo it.
+// The same run open twice in this browser (a second tab, the side panel): show what the other copy edited or saved.
 addEventListener('storage', (e) => {
-  if (!order.length || e.key !== storeKey() || !e.newValue || document.body.classList.contains('finished')) return;
-  results = JSON.parse(e.newValue);
-  results.steps ||= {};
-  const fill = (field, value = '') => { if (field.value !== value) field.value = value; }; // an unchanged field keeps its caret
-  for (const id of order) { paintStep(id); fill(els[id].comment, results.steps[id]?.comment); }
-  fill(document.querySelector('.notes textarea'), results.note);
-  paintMedia(null);
-  paintHeader();
-  if (results.finished) showDone();
+  if (!order.length || document.body.classList.contains('finished')) return;
+  if (e.key === pendingKey()) pending = JSON.parse(e.newValue || '{}');
+  else if (e.key === storeKey() && e.newValue) saved = JSON.parse(e.newValue);
+  else return;
+  show();
+  if (saved.finished) showDone();
 });
 
 function toggleTheme() {
@@ -929,7 +1011,7 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'k' || e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
   else if (KEY_STATUS[k]) { e.preventDefault(); setStatus(activeId, KEY_STATUS[k]); } // setStatus may focus the comment, and the key would be typed into it
   else if (k === 'c') { e.preventDefault(); paintExtras(activeId, true); els[activeId].comment.focus(); }
-  else if (k === 'o') { const url = safeUrl(findStep(activeId).url); if (url) window.open(url, '_blank', 'noopener'); }
+  else if (k === 'o') { const url = safeUrl(findStep(activeId).url); if (url) openLink(url); }
 });
 
 document.addEventListener('paste', (e) => {
@@ -945,6 +1027,16 @@ for (const type of ['pointerdown', 'focusin']) document.addEventListener(type, (
 document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', (e) => e.preventDefault());
 
+// The side panel shows a link in the tab the app is already in; it says it can by the frame's name (an older panel does not).
+const panelOpens = window.name === 'testdrive-tabs';
+const openLink = (url) => (panelOpens ? window.parent.postMessage({ testdriveOpen: url }, '*') : window.open(url, '_blank', 'noopener'));
+document.addEventListener('click', (e) => {
+  const link = e.target.closest?.('a[target="_blank"]');
+  if (!panelOpens || !link || e.ctrlKey || e.metaKey || e.shiftKey) return; // with a modifier: a new tab, as anywhere
+  e.preventDefault();
+  openLink(link.href);
+});
+
 const findStep = (id) => steps.scenarios.flatMap((s) => s.steps).find((s) => s.id === id);
 
 (async () => {
@@ -953,10 +1045,9 @@ const findStep = (id) => steps.scenarios.flatMap((s) => s.steps).find((s) => s.i
       fetch(p, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(p + ': ' + r.status); return r.json(); })));
     runName = run.name;
     steps = st;
-    const local = JSON.parse(localStorage.getItem(storeKey()) || 'null');
-    localNewer = !!local && (!res.updatedAt || local.updatedAt > res.updatedAt);
-    results = localNewer ? { ...local, finished: false } : res; // only finish() may send finished: true
-    results.steps ||= {};
+    rebase(res);
+    saved.finished = false; // only finish() may send finished: true
+    results = overlay();
   } catch (err) {
     document.body.textContent = T.loadFailed + err.message;
     return;
@@ -978,7 +1069,7 @@ const findStep = (id) => steps.scenarios.flatMap((s) => s.steps).find((s) => s.i
   viewer.addEventListener('close', () => {
     liveThumbs().find((t) => t.dataset.src === viewing.dataset.src)?.focus(); // the opener may have been repainted away
   });
-  if (localNewer) flush(); // edits made while the server was down
+  if (Object.keys(pending).length) flush(); // edits made while the server was down
 })();
 </script>
 </body>

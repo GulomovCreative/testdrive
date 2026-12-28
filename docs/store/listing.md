@@ -28,7 +28,7 @@ This extension is a companion to testdrive, a free and open source plugin for Cl
 
 • The panel finds the run by itself, and a new run comes in on its own.
 • Mark each step as working, with issues or broken, write a comment, attach a screenshot.
-• Links of the steps open in the tab your app is already in, not in a new one each time.
+• Links of the steps open in one tab, in a tab group of the run. Finish closes the group and leaves the tabs outside it open.
 • When several runs are going, pick one from the list at the top.
 • Press Finish, and the results go back to your Claude Code session.
 
@@ -47,8 +47,9 @@ testdrive is an independent project, not made or endorsed by Anthropic.
 
 - Single purpose: Show the checklist of a testdrive run, served from the user's own computer, in the side panel next to the app being checked.
 - `sidePanel`: The checklist is shown in the side panel. That is the whole interface of the extension.
-- Host permission `http://127.0.0.1/*`, `http://localhost/*`: The checklist is served by a program on the user's computer. The extension finds it on these addresses, shows it, and finds the tab the user's local app is in, so that links of the steps open there. No other sites are requested.
-- Remote code: No. The checklist is a page of the user's own local server in an iframe. It has no access to extension APIs and can only ask for an http(s) link to be opened in a tab.
+- `tabGroups`: Tabs opened for a run are kept in a tab group named after it. The permission is used only to give the group that name. Links reuse the group's tab, and Finish closes the tabs in the group.
+- Host permission `http://127.0.0.1/*`, `http://localhost/*`: The checklist is served by a program on the user's computer. The extension finds it on these addresses, shows it, and finds the tab a run's page is in, to send it to the app being checked. No other sites are requested.
+- Remote code: No. The checklist is a page of the user's own local server in an iframe. It has no access to extension APIs and can only ask for an http(s) link to be opened in the run's tab group, or for that group to be closed.
 - Data usage: tick nothing. No user data leaves the computer.
 - Privacy policy: https://gulomovcreative.github.io/testdrive/privacy.html
 
@@ -61,5 +62,6 @@ No account is needed. Node.js and git are required to run a sample checklist.
 2. mkdir -p /tmp/td/.testdrive/demo && cp -r skills/testdrive/fixture/. /tmp/td/.testdrive/demo/
 3. node skills/testdrive/server.js /tmp/td/.testdrive/demo --no-open
 4. Press the testdrive icon in the toolbar. The side panel shows the sample checklist within a few seconds (its steps are in Russian, the interface follows the browser's language).
-5. Mark a step, then press Finish twice. The server stops.
+5. Press the Open button of the first step. A tab group named after the run appears with that address (nothing runs there, so Chrome shows an error page). Press Open next to the first item above the steps: the same tab is reused.
+6. Mark a step, then press Finish twice. The tab group closes and the server stops.
 ```

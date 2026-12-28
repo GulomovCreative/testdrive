@@ -90,8 +90,8 @@ async function startRun(t, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-page-
 }
 
 const browser = () => ({ store: new Map(), copies: [], full: false });
-async function open(t, b, url) {
-  const copy = { closed: false, down: false, puts: 0, toasts: [], gate: null };
+async function open(t, b, url, name, steps) {
+  const copy = { told: [], closed: false, down: false, puts: 0, toasts: [], gate: null };
   const listeners = {}, ids = {};
   const document = new Node('document');
   Object.assign(document, { documentElement: new Node('html'), body: new Node('body'), activeElement: null,
@@ -110,6 +110,7 @@ async function open(t, b, url) {
     if (copy.closed) return new Promise(() => {});
     if (o?.method === 'PUT') { copy.puts++; await copy.gate; }
     if (copy.down) throw new Error('down');
+    if (steps && p === 'steps.json') return { ok: true, json: async () => steps };
     return fetch(url + p, o);
   };
   const later = (fn, ms) => { const id = setTimeout(() => copy.closed || fn(), ms); id.unref(); return id; };
@@ -118,7 +119,7 @@ async function open(t, b, url) {
     take(/'use strict';\nconst STRINGS[\s\S]*?(?=<\/script>)/).replace('function toast(type, title,', 'function toast(type, title, ...rest) { said.push(type); return showToast(type, title, ...rest); }\nfunction showToast(type, title,') +
     '\nreturn { els, setStatus, setMedia, mediaOf, changed, finish, flush, ready: () => order.length, results: () => results, banner: () => $("banner-text").textContent };')(
     document, localStorage, fetchHere, later, every, (type, fn) => (listeners[type] = fn),
-    { language: 'en', locks: { request: async (k, o, fn) => fn({}) } }, { scrollTo() {} }, () => {}, copy.toasts);
+    { language: 'en', locks: { request: async (k, o, fn) => fn({}) } }, { name, scrollTo() {}, parent: { postMessage: (m) => copy.told.push(m) } }, () => {}, copy.toasts);
   Object.assign(copy, api, { storage: (e) => listeners.storage(e), done: () => document.body.classList.contains('finished'),
     comment(id, text) { const f = api.els[id].comment; f.value = text; f.on.input(); },
     note(text) { const f = document.querySelector('.notes textarea'); f.value = text; f.on.input(); },
@@ -216,13 +217,30 @@ test('finish: pressed during a save it still ends the run; when the server is do
   assert.deepStrictEqual([a.done(), run.disk().finished, run.statuses().s2], [true, true, 'fail']);
 });
 
+test('a step under another account shows its login; sign-out is a link only for a web address', async (t) => {
+  const run = await startRun(t);
+  const login = (signOut) => ({ as: 'Manager', user: 'ann', password: 'p`w', signOut });
+  const withLogins = structuredClone(STEPS);
+  ['http://localhost:3000/logout', 'menu, `Exit`', 'javascript:alert(1)'].forEach((s, i) => { withLogins.scenarios[0].steps[i].login = login(s); });
+  const page = await open(t, browser(), run.url, undefined, withLogins);
+  const box = (id) => page.els[id].root.find((n) => n.className === 'login');
+  const codes = (n) => (n instanceof Node ? (n.tag === 'code' ? [n.childNodes[0]] : n.childNodes.flatMap(codes)) : []);
+  assert.deepStrictEqual(['s1', 's2', 's3'].map((id) => codes(box(id))), [['ann', 'p`w'], ['ann', 'p`w', 'Exit'], ['ann', 'p`w']]);
+  assert.deepStrictEqual(['s1', 's2', 's3'].map((id) => !!box(id).find((n) => n.tag === 'a')), [true, false, false]);
+  assert.ok(!box('s4'));
+  const says = (n) => (n instanceof Node ? n.childNodes.map(says).join(' ') : String(n));
+  assert.match(says(box('s1')), /Manager/);
+  assert.equal(box('s1').find((n) => n.tag === 'a').attrs.href, 'http://localhost:3000/logout');
+});
+
 test('finish: the other copy in this browser ends too', async (t) => {
   const run = await startRun(t), b = browser();
-  const tab = await open(t, b, run.url), panel = await open(t, b, run.url);
+  const tab = await open(t, b, run.url), panel = await open(t, b, run.url, 'testdrive-tabs');
   for (const id of ['s1', 's2', 's3', 's4']) tab.setStatus(id, 'pass');
   await tab.finish();
   await sleep(50);
   assert.equal(panel.done(), true);
+  assert.deepStrictEqual([tab.told, panel.told], [[], [{ testdriveDone: true }]]); // the side panel closes the run's tabs
 });
 
 test('save: a full localStorage does not stop saving to the server', async (t) => {

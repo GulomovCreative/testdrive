@@ -59,26 +59,48 @@ async function show(tab, mine = ++calls) {
   return true;
 }
 
-// A link of the checklist goes to the tab the app is in, not to a new one each time: the tab in front if it shows the app,
-// else the one a link opened before, else any tab with the app. Addresses other than localhost are not visible here,
-// so for those only the tab opened before is known.
-let opened;
+// A run's tabs live in a tab group of their own, named after the run: links change the page there instead of opening a tab each,
+// and Finish closes the group with everything in it. Of the tabs outside it only the run's own is moved or closed (toApp).
+const labelOf = (r) => [r.project, r.title || r.name].filter(Boolean).join(' · ');
 const isWeb = (url) => /^https?:\/\//i.test(url); // whatever answers on a run's port must not send a tab to file: or chrome:
-async function openLink(url, spare) { // spare: a tab to use when the app has none
-  if (!isWeb(url)) return;
-  const { origin } = new URL(url);
-  const isApp = (t) => !!t.url && new URL(t.url).origin === origin;
-  const tabs = await chrome.tabs.query({ currentWindow: true });
-  const tab = tabs.find((t) => t.active && isApp(t)) || tabs.find((t) => t.id === opened) || tabs.find(isApp) || spare;
-  opened = (tab ? await chrome.tabs.update(tab.id, { url, active: true }) : await chrome.tabs.create({ url })).id;
+const stored = (name) => JSON.parse(localStorage.getItem(name) || '[]');
+const remember = (name, item) => localStorage.setItem(name, JSON.stringify([...stored(name), item].slice(-50)));
+// The run's groups are known by their ids, since two runs may have one title and a person may rename a group.
+// `id` stays the same when the run is resumed.
+const runNow = () => ({ id: shown.split(' ')[0] + ' ' + current.name, title: labelOf(current) });
+const tabsOf = async (run, where) => (await Promise.all(stored('groups').filter(([id]) => id === run.id)
+  .map(([, groupId]) => chrome.tabs.query({ ...where, groupId })))).flat();
+const here = async () => ({ windowId: (await chrome.windows.getCurrent()).id });
+let turn = Promise.resolve();
+const inTurn = (fn) => (turn = turn.then(fn).catch(console.error)); // two quick clicks must not make two groups
+async function startGroup(run, tab, { windowId }) {
+  const groupId = await chrome.tabs.group({ tabIds: [tab.id], createProperties: { windowId } });
+  remember('groups', [run.id, groupId]);
+  await chrome.tabGroups?.update(groupId, { title: run.title }); // absent until an unpacked extension is reloaded after an update: no name then
 }
-// The run's own tab only repeats what the panel shows: it goes to the app, at the first step's address. Once per run,
-// so a run page opened on purpose later stays.
+const openLink = (url, run = runNow()) => inTurn(async () => {
+  if (!isWeb(url)) return;
+  const where = await here(), tabs = await tabsOf(run, where);
+  const known = tabs.find((t) => t.active) || tabs[0];
+  if (known) await chrome.tabs.update(known.id, { url, active: true });
+  else await startGroup(run, await chrome.tabs.create({ ...where, url }), where);
+});
+const closeGroup = (run) => inTurn(async () => {
+  const tabs = await tabsOf(run);
+  for (const windowId of new Set(tabs.map((t) => t.windowId))) { // the last tab would take the window along
+    if ((await chrome.tabs.query({ windowId })).length === tabs.filter((t) => t.windowId === windowId).length) await chrome.tabs.create({ windowId });
+  }
+  chrome.tabs.remove(tabs.map((t) => t.id)).catch(console.error); // not awaited: Cancel in "Leave site?" never settles it
+});
+// The run's own tab only repeats what the panel shows: it goes to the app, at the first step's address, and starts the group.
+// If the group is there already (the run was resumed), its page stays as it is and the run's tab closes.
+// Once per run, so a run page opened on purpose later stays.
 async function toApp(tab) {
-  const [origin] = shown.split(' ');
-  if (new URL(tab.url).origin !== origin || localStorage.getItem('sent') === shown) return;
-  if (tab.windowId !== (await chrome.windows.getCurrent()).id) return; // the panel is in another window
-  const key = shown;
+  const key = shown, run = runNow(), [origin] = key.split(' ');
+  const sent = () => stored('sentRuns').includes(key);
+  if (new URL(tab.url).origin !== origin || sent()) return;
+  const where = await here();
+  if (tab.windowId !== where.windowId) return; // the panel is in another window
   let steps;
   try {
     steps = await (await fetch(origin + '/steps.json', { cache: 'no-store' })).json();
@@ -86,14 +108,20 @@ async function toApp(tab) {
     return;
   }
   const url = [...steps.scenarios.flatMap((s) => s.steps), ...(steps.prepared || [])].map((x) => x.url).find(isWeb);
-  if (!url || localStorage.getItem('sent') === key) return;
-  localStorage.setItem('sent', key);
-  await openLink(url, tab);
-  if (opened !== tab.id) await chrome.tabs.remove(tab.id); // the app had a tab already
+  if (!url || sent()) return;
+  remember('sentRuns', key);
+  await inTurn(async () => {
+    const tabs = (await tabsOf(run, where)).filter((t) => t.id !== tab.id);
+    if (!tabs.length) return startGroup(run, await chrome.tabs.update(tab.id, { url, active: true }), where);
+    await chrome.tabs.update((tabs.find((t) => t.active) || tabs[0]).id, { active: true });
+    await chrome.tabs.remove(tab.id);
+  });
 }
 addEventListener('message', (e) => {
-  const url = e.data?.testdriveOpen;
-  if (e.source === frame.contentWindow) openLink(url);
+  // The origin too: a late message of the run shown before must not act on this one.
+  if (e.source !== frame.contentWindow || e.origin !== shown?.split(' ')[0]) return;
+  if (e.data?.testdriveDone) closeGroup(runNow());
+  else openLink(e.data?.testdriveOpen);
 });
 
 // No tab is needed: every run's server listens on one of these ports (preferredPort and TRIES in server.js),
@@ -115,7 +143,7 @@ let runs = [], listed = '';
 const keyOf = (r) => r.origin + ' ' + r.started;
 function list() {
   const all = !shown || runs.some((r) => keyOf(r) === shown) ? runs : [{ ...current, origin: shown.split(' ')[0] }, ...runs];
-  const options = all.map((r) => [keyOf(r), [r.project, r.title || r.name].filter(Boolean).join(' · ')]);
+  const options = all.map((r) => [keyOf(r), labelOf(r)]);
   select.hidden = all.length < 2;
   if (JSON.stringify(options) !== listed) { // an unchanged list may be open right now
     listed = JSON.stringify(options);
@@ -124,7 +152,13 @@ function list() {
   if (select.value !== (shown || '')) select.value = shown || '';
 }
 const showRun = (key) => show({ url: key.split(' ')[0] + '/', title: 'testdrive' });
-select.onchange = async () => { await showRun(select.value); list(); };
+select.onchange = async () => {
+  const [origin] = select.value.split(' ');
+  await showRun(select.value);
+  list();
+  const tab = (await chrome.tabs.query(await here())).find((t) => t.url === origin + '/' && /testdrive$/.test(t.title || ''));
+  if (tab && shown?.split(' ')[0] === origin) await toApp(tab);
+};
 
 // `all`: look for other runs also while the one in the panel is live.
 let scanning = false;

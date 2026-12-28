@@ -215,6 +215,11 @@ textarea:focus-visible { border-color: var(--muted-foreground); box-shadow: 0 1p
 .attach input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .attach label:focus-within { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px color-mix(in srgb, var(--muted-foreground) 45%, transparent); }
 .media { display: flex; flex-wrap: wrap; gap: .75rem; }
+.login { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; padding: .625rem .75rem; border: 1px solid var(--rail); border-radius: .5rem; }
+.login > div { min-width: 0; }
+.login > a { flex-shrink: 0; }
+.login-values { display: flex; flex-wrap: wrap; gap: .25rem .5rem; margin-top: .25rem; overflow-wrap: anywhere; }
+.login-hint { margin-top: .375rem; color: var(--muted-foreground); font-size: .75rem; }
 .previous { margin-bottom: 1rem; padding-left: .875rem; border-left: 2px solid var(--rail); }
 .previous p { margin: 0; }
 .previous .tag { font-size: inherit; }
@@ -364,7 +369,8 @@ body.finished .top-progress, body.finished #finish { display: none; }
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></symbol>
   <symbol id="i-bang" viewBox="0 0 24 24"><path d="M12 5v9M12 19h.01"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
@@ -428,7 +434,7 @@ const STRINGS = {
     pass: 'Работает', issue: 'С замечаниями', fail: 'Не работает', skip: 'Пропустить',
     tag: { pass: 'Работает', issue: 'Замечания', fail: 'Не работает', skip: 'Пропущен' },
     count: { pass: 'работает', issue: 'с замечаниями', fail: 'не работает', skip: 'пропущено', none: 'не проверено' },
-    before: 'Было', notes: 'Общие заметки', notesHint: 'Всё, что не про отдельный шаг: общее впечатление, идеи, что ещё проверить', expect: 'Ожидается', open: 'Открыть', download: 'Скачать', prepared: 'Подготовлено', comment: 'Что вы увидели? Ctrl+Enter, чтобы перейти к следующему шагу',
+    signInAs: 'Войдите как', signOut: 'Выйти', signOutHint: 'Как выйти: ', before: 'Было', notes: 'Общие заметки', notesHint: 'Всё, что не про отдельный шаг: общее впечатление, идеи, что ещё проверить', expect: 'Ожидается', open: 'Открыть', download: 'Скачать', prepared: 'Подготовлено', comment: 'Что вы увидели? Ctrl+Enter, чтобы перейти к следующему шагу',
     attach: 'Прикрепить файл', attachHint: 'Или перетащите сюда, или вставьте из буфера', remove: 'Убрать файл', view: 'Открыть на весь экран', step: 'Шаг', prevMedia: 'Предыдущий файл', nextMedia: 'Следующий файл',
     finish: 'Завершить', confirm: (n) => `Без статуса: ${n}. Нажмите ещё раз`, toDark: 'Тёмная тема', toLight: 'Светлая тема',
     offline: 'Сервер недоступен. Изменения сохраняются в браузере, файлы не загружаются. Запустите /testdrive resume в сессии.',
@@ -443,7 +449,7 @@ const STRINGS = {
     pass: 'Works', issue: 'With issues', fail: 'Broken', skip: 'Skip',
     tag: { pass: 'Works', issue: 'Issues', fail: 'Broken', skip: 'Skipped' },
     count: { pass: 'working', issue: 'with issues', fail: 'broken', skip: 'skipped', none: 'not checked' },
-    before: 'Before', notes: 'General notes', notesHint: 'Anything that is not about a single step: overall impression, ideas, what else to check', expect: 'Expected', open: 'Open', download: 'Download', prepared: 'Prepared', comment: 'What did you see? Ctrl+Enter moves to the next step',
+    signInAs: 'Sign in as', signOut: 'Sign out', signOutHint: 'To sign out: ', before: 'Before', notes: 'General notes', notesHint: 'Anything that is not about a single step: overall impression, ideas, what else to check', expect: 'Expected', open: 'Open', download: 'Download', prepared: 'Prepared', comment: 'What did you see? Ctrl+Enter moves to the next step',
     attach: 'Attach a file', attachHint: 'Or drop it here, or paste from the clipboard', remove: 'Remove file', view: 'Open full screen', step: 'Step', prevMedia: 'Previous file', nextMedia: 'Next file',
     finish: 'Finish', confirm: (n) => `${n} without status. Press again`, toDark: 'Dark theme', toLight: 'Light theme',
     offline: 'Server is unreachable. Changes are kept in the browser, files are not uploaded. Run /testdrive resume in the session.',
@@ -497,12 +503,14 @@ function icon(name) {
 // Plain text with `code` spans; everything goes through textContent, never innerHTML.
 function rich(text) {
   return String(text || '').split('`').map((part, i) => {
-    if (i % 2 === 0) return document.createTextNode(part);
-    return el('code', { title: T.copy, onclick: (e) => {
-      e.stopPropagation();
-      navigator.clipboard.writeText(part).then(() => toast('success', T.copied, { description: part, duration: 2000, icon: 'copy' }), () => {});
-    } }, part);
+    return i % 2 ? copyable(part) : document.createTextNode(part);
   });
+}
+function copyable(text) {
+  return el('code', { title: T.copy, onclick: (e) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(text).then(() => toast('success', T.copied, { description: text, duration: 2000, icon: 'copy' }), () => {});
+  } }, text);
 }
 
 // Expected text: one block per line; consecutive "- " lines form one list (blank lines are skipped and do not end it).
@@ -630,6 +638,11 @@ function render() {
       const open = safeUrl(st.url) ? el('a', { class: 'btn btn-outline btn-sm', href: st.url, target: '_blank', rel: 'noopener' }, icon('external'), T.open) : null;
       const expect = el('div', { class: 'expect' },
         el('span', { class: 'expect-label' }, T.expect), el('div', { class: 'expect-text' }, ...richLines(st.expect)));
+      const login = st.login ? el('div', { class: 'login' }, // the account to sign in with before this step
+        el('div', {}, el('span', { class: 'expect-label' }, T.signInAs + (st.login.as ? ' · ' + st.login.as : '')),
+          el('div', { class: 'login-values' }, copyable(st.login.user), st.login.password ? copyable(st.login.password) : null),
+          st.login.signOut && !safeUrl(st.login.signOut) ? el('div', { class: 'login-hint' }, T.signOutHint, ...rich(st.login.signOut)) : null),
+        safeUrl(st.login.signOut) ? el('a', { class: 'btn btn-outline btn-sm', href: st.login.signOut, target: '_blank', rel: 'noopener' }, icon('logout'), T.signOut) : null) : null;
       const prev = st.previous; // a recheck run: what was seen on this step last time
       const before = prev ? el('div', { class: 'previous' },
         el('span', { class: 'expect-label' }, T.before),
@@ -637,7 +650,7 @@ function render() {
         prev.comment ? el('p', {}, prev.comment) : null,
         prev.media?.length ? el('div', { class: 'media' }, ...prev.media.map((m) => el('div', { class: 'thumb' }, preview('files/' + m)))) : null) : null;
       const stepRoot = el('div', { class: 'step', id: 'step-' + st.id }, el('div', { class: 'head' }, row, open),
-        el('div', { class: 'body' }, expect, before, segmented, comment, media, attach));
+        el('div', { class: 'body' }, login, expect, before, segmented, comment, media, attach));
       acceptDrops(stepRoot, st.id);
       list.append(stepRoot);
       els[st.id] = { root: stepRoot, node, index: `${si + 1}.${i + 1}`, tag, buttons, comment, media, attach };
@@ -981,6 +994,7 @@ function showDone() {
   $('done-strip').replaceChildren(...[...$('top-strip').children].map((c) => el('span', { class: c.className })));
   document.body.classList.add('finished');
   window.scrollTo(0, 0);
+  if (panelOpens) window.parent.postMessage({ testdriveDone: true }, '*'); // it closes the run's tab group
 }
 
 // The same run open twice in this browser (a second tab, the side panel): show what the other copy edited or saved.
@@ -1030,7 +1044,7 @@ for (const type of ['pointerdown', 'focusin']) document.addEventListener(type, (
 document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', (e) => e.preventDefault());
 
-// The side panel shows a link in the tab the app is already in; it says it can by the frame's name (an older panel does not).
+// The side panel shows links in the run's tab group; it says it can by the frame's name (an older panel does not).
 const panelOpens = window.name === 'testdrive-tabs';
 const openLink = (url) => (panelOpens ? window.parent.postMessage({ testdriveOpen: url }, '*') : window.open(url, '_blank', 'noopener'));
 document.addEventListener('click', (e) => {

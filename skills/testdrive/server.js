@@ -39,6 +39,9 @@ function invalid(data) {
       seen.add(st.id);
       if (typeof st.do !== 'string' || typeof st.expect !== 'string') return `step ${st.id} needs "do" and "expect" text`;
       if (!isHttp(st.url)) return `step ${st.id} url must start with http:// or https://`;
+      const l = st.login;
+      // Unknown keys too: with a misspelled one the step would show no password.
+      if (l !== undefined && (!l?.user || Object.entries(l).some(([k, v]) => !['as', 'user', 'password', 'signOut'].includes(k) || typeof v !== 'string' || !v))) return `step ${st.id} login needs "user" and may have "as", "password", "signOut", all non-empty text`;
       const bad = st.previous === undefined ? null : invalidPrevious(st.previous);
       if (bad) return `step ${st.id} previous: ${bad}`;
     }

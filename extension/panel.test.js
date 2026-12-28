@@ -111,30 +111,11 @@ test('the panel scans every port a run can listen on', () => {
   assert.ok(Number(panelPorts) >= Number(spread) + Number(tries) - 1);
 });
 
-test('a link goes to the tab the app is in, and a new tab opens only when there is none', async () => {
-  const code = fs.readFileSync(path.join(__dirname, 'panel.js'), 'utf8').match(/let opened;[\s\S]*?\n}\n/)[0];
-  const go = (tabs) => {
-    const calls = [];
-    const chrome = { tabs: { query: async () => tabs, update: async (id, p) => (calls.push([id, p.url]), { id }),
-      create: async ({ url }) => (calls.push(['new', url]), tabs.push({ id: 99 }), { id: 99 }) } };
-    return { calls, open: new Function('chrome', code + 'return openLink;')(chrome) };
-  };
-  const app = 'http://localhost:3000/';
-  const a = go([{ id: 1, url: app + 'x' }, { id: 2, url: app + 'y', active: true }, { id: 3, url: 'http://127.0.0.1:4800/' }]);
-  await a.open(app + 'cart');
-  for (const url of ['file:///etc/passwd', 'chrome://settings', 'javascript:alert(1)', undefined]) await a.open(url); // ignored
-  const b = go([{ id: 3, url: 'http://127.0.0.1:4800/', active: true }, { id: 1, url: app }]); // the run's own tab is left alone
-  await b.open(app + 'cart');
-  const c = go([{ id: 5, active: true }]); // an app outside localhost: its address is not visible
-  await c.open('https://shop.test/a');
-  await c.open('https://shop.test/b');
-  assert.deepEqual([a.calls, b.calls, c.calls], [[[2, app + 'cart']], [[1, app + 'cart']], [['new', 'https://shop.test/a'], [99, 'https://shop.test/b']]]);
-});
-
-// The whole panel.js: `live` maps ports to what /run answers there
-async function wholePanel(live, { tabs = [], stored = null } = {}) {
-  const els = {}, on = {}, store = new Map(stored ? [['shown', stored]] : []);
-  const el = () => ({ hidden: true, value: '', options: [], replaceChildren(...c) { this.options = c; } });
+// The whole panel.js: `live` maps ports to what /run answers there. The panel is in window 1.
+async function wholePanel(live, { tabs = [], groups = [], stored = null, store = new Map(), old = false, refuse = [] } = {}) {
+  if (stored) store.set('shown', stored);
+  const els = {}, on = {};
+  const el = () => ({ contentWindow: {}, hidden: true, value: '', options: [], replaceChildren(...c) { this.options = c; } });
   const document = { documentElement: {}, getElementById: (id) => (els[id] ||= el()), createElement: () => ({}) };
   const fetch = async (url) => {
     const run = live[new URL(url).port];
@@ -143,14 +124,38 @@ async function wholePanel(live, { tabs = [], stored = null } = {}) {
     return url.endsWith('/run') ? { ok: true, json: async () => run } : { headers: { get: () => OK_CSP } };
   };
   const moves = [];
-  const chrome = { windows: { getCurrent: async () => ({ id: 1 }) }, tabs: { query: async () => tabs, onUpdated: { addListener: (fn) => (on.updated = fn) },
-    update: async (id, p) => (moves.push([id, p.url]), { id }), remove: async (id) => moves.push(['closed', id]) } };
-  const api = new Function('document', 'navigator', 'fetch', 'chrome', 'addEventListener', 'setInterval', 'localStorage',
-    fs.readFileSync(path.join(__dirname, 'panel.js'), 'utf8') + '\nreturn { scan, loaded };')(document, { language: 'en' }, fetch, chrome, () => {}, () => {},
-    { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) });
+  const chrome = { windows: { getCurrent: async () => ({ id: 1 }) },
+    tabs: {
+      query: async (q) => tabs.filter((t) => ['windowId', 'groupId', 'active'].every((k) => q[k] === undefined || t[k] === q[k])),
+      onUpdated: { addListener: (fn) => (on.updated = fn) },
+      async update(id, p) { moves.push(p.url ? [id, p.url] : ['front', id]); return { id }; },
+      async create({ url, windowId }) {
+        if (refuse.includes('create')) { refuse.length = 0; throw new Error('Tabs cannot be edited right now'); }
+        moves.push(['new', url]);
+        tabs.push({ id: 90 + tabs.length, url, windowId });
+        return tabs.at(-1);
+      },
+      async group({ tabIds, createProperties }) {
+        const id = groups.length + 1;
+        groups.push({ id, ...createProperties });
+        for (const t of tabs) if (tabIds.includes(t.id)) t.groupId = id;
+        return id;
+      },
+      remove(ids) {
+        moves.push(['closed', ...[ids].flat()]);
+        if (refuse.includes('remove')) return new Promise(() => {}); // "Leave site?" was answered with Cancel
+        tabs.splice(0, tabs.length, ...tabs.filter((t) => ![ids].flat().includes(t.id)));
+        return Promise.resolve();
+      },
+    },
+    tabGroups: old ? undefined : { update: async (id, p) => Object.assign(groups[id - 1], p) } };
+  const api = new Function('document', 'navigator', 'fetch', 'chrome', 'addEventListener', 'setInterval', 'localStorage', 'console',
+    fs.readFileSync(path.join(__dirname, 'panel.js'), 'utf8') + '\nreturn { scan, loaded };')(document, { language: 'en' }, fetch, chrome, (type, fn) => (on[type] = fn), () => {},
+    { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, { error() {} });
   const settle = () => new Promise((r) => setTimeout(r, 50));
   await settle();
-  return { ...api, moves, settle, src: () => els.frame.src, select: els.runs, labels: () => els.runs.options.map((o) => o.textContent) };
+  const say = async (data, { source = els.frame.contentWindow, origin = 'http://127.0.0.1:4800' } = {}) => { on.message({ data, source, origin }); await settle(); };
+  return { ...api, moves, tabs, groups, store, say, settle, src: () => els.frame.src, select: els.runs, labels: () => els.runs.options.map((o) => o.textContent) };
 }
 const at = (port) => `http://127.0.0.1:${port}/`;
 
@@ -184,17 +189,89 @@ test('the panel opened again comes back to the run it showed, not to the newest'
   assert.equal((await wholePanel(live, { stored: 'http://127.0.0.1:4800 9' })).src(), at(4801)); // that run is gone
 });
 
-test('the tab of a new run goes to the app, once; an app tab already there is used instead', async () => {
-  const app = 'http://localhost:3000/cart', live = { 4800: { name: 'a', project: 'shop', started: 1, app } };
-  const run = { id: 7, windowId: 1, active: true, title: 'Cart · testdrive', url: at(4800) };
-  const p = await wholePanel(live);
+const APP = 'http://localhost:3000/';
+const shop = (more) => ({ name: 'a', project: 'shop', started: 1, ...more });
+
+test('the tab of a new run goes to the app, once, in a group of the run', async () => {
+  const run = { id: 7, windowId: 1, title: 'Cart · testdrive', url: at(4800) };
+  const p = await wholePanel({ 4800: shop({ app: APP }) });
   await p.loaded({ ...run, windowId: 2 }); // another window: its tab stays
   assert.deepEqual(p.moves, []);
   await p.loaded(run);
   await p.loaded(run); // opened again on purpose
-  assert.deepEqual([p.src(), p.moves], [at(4800), [[7, app]]]);
-  const q = await wholePanel(live, { tabs: [run, { id: 3, windowId: 1, url: 'http://localhost:3000/' }] }); // the icon pressed on the run's tab
-  assert.deepEqual([q.src(), q.moves], [at(4800), [[3, app], ['closed', 7]]]);
+  assert.deepEqual([p.src(), p.moves, p.groups], [at(4800), [[7, APP]], [{ id: 1, windowId: 1, title: 'shop · a' }]]);
+});
+
+test('a resumed run keeps the page its group is on and closes its new tab', async () => {
+  const live = { 4800: shop({ app: APP }) }, p = await wholePanel(live);
+  await p.say({ testdriveOpen: APP + 'step8' });
+  live[4800] = shop({ app: APP, started: 2 });
+  const tab = { id: 7, windowId: 1, title: 'a · testdrive', url: at(4800) };
+  p.tabs.push(tab);
+  await p.loaded(tab);
+  assert.deepEqual(p.moves, [['new', APP + 'step8'], ['front', 90], ['closed', 7]]);
+});
+
+test('links change the page in the run\'s group, Finish closes the group, other tabs are left alone', async () => {
+  const mine = { id: 3, windowId: 1, url: APP, active: true };
+  const p = await wholePanel({ 4800: shop() }, { tabs: [mine] });
+  p.say({ testdriveOpen: APP + 'x' }); // two quick clicks: one group
+  await p.say({ testdriveOpen: APP + 'y' });
+  for (const url of ['file:///etc/passwd', 'chrome://settings', 'javascript:alert(1)', undefined]) await p.say({ testdriveOpen: url }); // ignored
+  await p.say({ testdriveDone: true }, { source: {} }); // not from the run's page
+  await p.say({ testdriveDone: true }, { origin: 'http://127.0.0.1:4801' }); // from the run shown before
+  assert.deepEqual([p.moves, p.groups.length], [[['new', APP + 'x'], [91, APP + 'y']], 1]);
+  await p.say({ testdriveDone: true });
+  assert.deepEqual([p.moves.at(-1), p.tabs], [['closed', 91], [mine]]);
+});
+
+test('only this run\'s group is used and closed, all of it: not one with the same title', async () => {
+  const tabs = [[1, 1, 1], [2, 1, 2], [3, 1, 3], [4, 1, 3, true], [5, 2, 4]].map(([id, windowId, groupId, active = false]) => ({ id, windowId, groupId, active, url: APP }));
+  tabs.push({ id: 6, windowId: 2 });
+  const groups = [{ id: 1, title: 'mine' }, { id: 2, title: 'shop · a' }, { id: 3, title: 'renamed by hand' }, { id: 4, title: 'shop · a' }];
+  const store = new Map([['groups', JSON.stringify([['http://127.0.0.1:4801 a', 2], ['http://127.0.0.1:4800 a', 3], ['http://127.0.0.1:4800 a', 4]])]]);
+  const p = await wholePanel({ 4800: shop() }, { tabs, groups, store });
+  await p.say({ testdriveOpen: APP + 'x' }); // the tab of the group that is in front, in this window
+  await p.say({ testdriveDone: true }); // also the group moved to another window
+  assert.deepEqual(p.moves, [[4, APP + 'x'], ['closed', 3, 4, 5]]);
+});
+
+test('closing the group does not close the window with it', async () => {
+  const p = await wholePanel({ 4800: shop() }, { tabs: [{ id: 5, windowId: 2 }] });
+  await p.say({ testdriveOpen: APP });
+  await p.say({ testdriveDone: true });
+  assert.deepEqual(p.moves.slice(1), [['new', undefined], ['closed', 91]]);
+});
+
+test('a refused tab change or Cancel in "Leave site?" does not stop later links', async () => {
+  for (const refuse of [['create'], ['remove']]) {
+    const p = await wholePanel({ 4800: shop() }, { tabs: [{ id: 3, windowId: 1 }], refuse });
+    await p.say({ testdriveOpen: APP + 'x' });
+    await p.say({ testdriveDone: true });
+    await p.say({ testdriveOpen: APP + 'y' });
+    assert.equal(p.moves.at(-1).at(-1), APP + 'y', refuse[0]);
+  }
+});
+
+test('an updated extension that was not reloaded still groups, without a name', async () => {
+  const p = await wholePanel({ 4800: shop() }, { tabs: [{ id: 3, windowId: 1 }], old: true });
+  await p.say({ testdriveOpen: APP + 'x' });
+  await p.say({ testdriveOpen: APP + 'y' });
+  assert.deepEqual(p.moves, [['new', APP + 'x'], [91, APP + 'y']]);
+});
+
+test('a run picked from the list takes its own tab to the app; each run once', async () => {
+  const live = { 4800: shop({ app: APP + 'a' }), 4801: { name: 'b', started: 2, app: APP + 'b' } };
+  const tabs = [{ id: 7, windowId: 1, title: 'b · testdrive', url: at(4801) }, { id: 8, windowId: 1, title: 'a · testdrive', url: at(4800) }];
+  const p = await wholePanel(live, { stored: 'http://127.0.0.1:4800 1', tabs });
+  assert.deepEqual([p.src(), p.moves], [at(4800), []]);
+  const pick = async (key) => { p.select.value = key; await p.select.onchange(); };
+  await pick('http://127.0.0.1:4801 2');
+  assert.deepEqual([p.src(), p.moves], [at(4801), [[7, APP + 'b']]]);
+  await pick('http://127.0.0.1:4800 1');
+  await pick('http://127.0.0.1:4801 2');
+  await pick('http://127.0.0.1:4800 1');
+  assert.deepEqual(p.moves, [[7, APP + 'b'], [8, APP + 'a']]); // the stub leaves the tabs' addresses as they were
 });
 
 test('the tab stays when no step has a web address', async () => {

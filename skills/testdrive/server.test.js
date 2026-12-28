@@ -299,6 +299,13 @@ test('accepts what the page can have recorded before', async () => {
   }
 });
 
+test('a step login needs a user and text fields', async () => {
+  const withLogin = (login) => ({ ...STEPS, scenarios: [{ id: 's1', title: 'A', steps: [{ id: 's1-1', do: 'x', expect: 'y', login }] }] });
+  const ok = run(makeRun(withLogin({ as: 'Manager', user: 'ann', password: 'p', signOut: 'menu' })), '--check');
+  assert.equal(await exitedWithin(ok), 0, ok.output());
+  for (const login of [null, 'ann', {}, { user: 1 }, { user: 'ann', password: 5 }, { user: '' }, { user: 'ann', password: '' }, { user: 'ann', signOut: 5 }, { user: 'ann', pass: 'p' }]) await rejected(run(makeRun(withLogin(login))), 'login');
+});
+
 test('rejects bad previous entries with a message', async () => {
   const cases = [
     ['fail', 'previous'],
